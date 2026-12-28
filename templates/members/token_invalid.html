@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Link expired — TT-kamerat gear{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>This link has expired</h1>
+<p>
+  {% if purpose == "invite" %}
+    Ask a board member for a fresh invite link on Telegram.
+  {% else %}
+    Ask a board member for a new password reset link.
+  {% endif %}
+</p>
+<div class="actions center"><a class="button" href="{% url 'members:login' %}">Sign in</a></div>
+{% endblock %}

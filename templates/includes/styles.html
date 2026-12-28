@@ -1,0 +1,138 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Muli:400,600,700,800&amp;display=swap">
+<style>
+  /* Follows the look of www.ttkamerat.fi. Links and muted text are darker
+     than on the main site so they stay readable on phones and outdoors. */
+  :root {
+    --bg: #f8f8f8; --surface: #fff; --ink: #131313; --text: #454545;
+    --muted: #696969; --line: #e4e4e4; --field-line: #8c8c8c;
+    --link: #0b70a8; --accent: #26a8ed; --danger: #b3261e; --radius: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--text);
+    font: 400 1rem/1.6 Muli, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  strong { color: var(--ink); }
+
+  /* Header and footer */
+  .site-head {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    gap: 0.5rem 1rem; padding: 1.5rem 3vw 0; font-size: 0.9rem;
+  }
+  .site-nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+  .site-nav.end { justify-content: flex-end; }
+  .site-nav form { margin: 0; }
+  .site-nav a, .site-nav button {
+    margin: 0; padding: 0.6rem 0; border: 0; border-radius: 0; background: none;
+    color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .site-nav a:hover, .site-nav button:hover, .site-nav a[aria-current] {
+    color: var(--ink); background: none; text-decoration: none;
+  }
+  .site-nav a[aria-current] { box-shadow: inset 0 -2px var(--ink); }
+  .site-logo { color: var(--ink); font-weight: 800; }
+  .site-logo img { display: block; width: auto; height: 32px; }
+  .site-foot { padding: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
+  .site-foot a { color: var(--ink); }
+  .site-main { flex: 1; width: 100%; max-width: 60rem; margin: 0 auto; padding: 3rem 1.5rem 1rem; }
+  .site-main.narrow { max-width: 31rem; }
+
+  /* Text */
+  h1, h2 { color: var(--ink); line-height: 1.25; }
+  h1 { margin: 0 0 0.75rem; text-align: center; font-size: clamp(1.9rem, 5vw, 3rem); font-weight: 800; }
+  h2 { margin: 2.5rem 0 0.75rem; font-size: 1.5rem; font-weight: 700; }
+  h1 + p { margin: 0 0 2rem; text-align: center; }
+  .muted, .helptext { color: var(--muted); font-size: 0.95rem; }
+
+  /* Forms */
+  label { display: block; margin: 1.25rem 0 0.35rem; color: var(--ink); font-weight: 700; }
+  input:not([type=checkbox]):not([type=hidden]), select, textarea {
+    display: block; width: 100%; min-height: 2.9rem; padding: 0.55rem 0.75rem;
+    border: 1px solid var(--field-line); border-radius: 5px;
+    background: var(--surface); color: var(--ink); font: inherit;
+  }
+  input:disabled, select:disabled, textarea:disabled { background: #eee; }
+  input[type=checkbox] { width: 1.25rem; height: 1.25rem; margin: 0.15rem 0 0; flex: none; accent-color: var(--ink); }
+  .checkbox-row { margin-top: 1rem; }
+  .checkbox-row label {
+    display: flex; gap: 0.75rem; align-items: flex-start; height: 100%; margin: 0;
+    padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--surface); font-weight: 400; cursor: pointer;
+  }
+  .checkbox-row label:hover { border-color: var(--field-line); }
+  .checkbox-row label:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  #id_gear_unit_ids { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.6rem; }
+  .errorlist { margin: 0.4rem 0; padding: 0; list-style: none; color: var(--danger); font-weight: 600; }
+
+  /* Buttons */
+  button, .button {
+    display: inline-block; margin-top: 1.25rem; padding: 0.7rem 1.4rem;
+    border: 1px solid var(--ink); border-radius: var(--radius);
+    background: var(--ink); color: #fff; font: inherit; font-weight: 700;
+    line-height: 1.3; text-align: center; cursor: pointer;
+  }
+  button:hover, .button:hover { background: #3a3a3a; text-decoration: none; }
+  button.secondary, .button.secondary { background: transparent; color: var(--ink); }
+  button.secondary:hover, .button.secondary:hover { background: #e9e9e9; }
+  button.danger, .button.danger { border-color: var(--danger); background: var(--danger); }
+  button.danger:hover, .button.danger:hover { background: #8c1d18; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.25rem 0; }
+  .actions > * { margin-top: 0; }
+  .actions.center { justify-content: center; }
+
+  /* Panels, tables, statuses */
+  .card { margin-top: 1.25rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .card > :last-child { margin-bottom: 0; }
+  .card table { border: 0; }
+  table { width: 100%; border: 1px solid var(--line); border-spacing: 0; border-radius: var(--radius); background: var(--surface); font-size: 0.95rem; }
+  th, td { padding: 0.8rem 1rem; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 0.85rem; font-weight: 700; }
+  td { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .badge { display: inline-block; padding: 0.15rem 0.65rem; border-radius: 1rem; background: #ececec; color: var(--ink); font-size: 0.85rem; font-weight: 600; }
+  .badge.ok { background: #d9f0df; color: #14532d; }
+  .badge.warn { background: #fdeebf; color: #614700; }
+  .messages { margin: 0 0 2rem; padding: 0; list-style: none; }
+  .messages li { margin-bottom: 0.5rem; padding: 0.8rem 1rem; border-radius: var(--radius); background: #dff1fb; color: var(--ink); }
+  .messages .success { background: #d9f0df; }
+  .messages .error { background: #fbe1df; }
+  summary { color: var(--link); font-weight: 600; cursor: pointer; }
+
+  /* Home page tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); margin-top: 2.5rem; }
+  .tile {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 13rem; padding: 1.5rem; text-align: center;
+    background: linear-gradient(135deg, #2b2b2b, #111); color: #d6d6d6;
+  }
+  .tile strong { color: #fff; font-size: 1.7rem; font-weight: 700; line-height: 1.3; }
+  .tile:hover { background: #333; text-decoration: none; }
+  .tile:hover strong { text-decoration: underline; }
+
+  @media (max-width: 700px) {
+    .site-head { grid-template-columns: 1fr auto; padding: 1rem 1.25rem 0; }
+    .site-logo { grid-area: 1 / 1; }
+    .site-nav.end { grid-area: 1 / 2; }
+    .site-nav.main { grid-area: 2 / 1 / 3 / 3; }
+    .site-main { padding: 2rem 1.25rem 1rem; }
+    .card { padding: 1.1rem; }
+    /* Each table row becomes a labelled block, so nothing scrolls sideways. */
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { padding: 0.75rem 1rem; }
+    tr + tr { border-top: 1px solid var(--line); }
+    td { padding: 0.35rem 0; border: 0; }
+    td[data-label]:not([data-label=""])::before {
+      content: attr(data-label); display: block;
+      color: var(--muted); font-size: 0.8rem; font-weight: 700;
+    }
+    .card tr { padding-left: 0; padding-right: 0; }
+  }
+</style>

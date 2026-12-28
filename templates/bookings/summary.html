@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Who has what — TT-kamerat gear{% endblock %}
+{% block extra_head %}
+<style>
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.5rem 1rem;
+  }
+  .filter-grid label { margin-top: 0.25rem; }
+  .summary-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin: 1rem 0; }
+</style>
+{% endblock %}
+{% block content %}
+<h1>Who has what</h1>
+<p class="muted">
+  Active bookings overlapping {{ start_at|date:"Y-m-d H:i" }} → {{ end_at|date:"Y-m-d H:i" }}.
+</p>
+
+<form method="get" class="card">
+  {% if form.non_field_errors %}
+    <ul class="errorlist">
+      {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  <div class="filter-grid">
+    <div>
+      <label for="{{ form.start_at.id_for_label }}">{{ form.start_at.label }}</label>
+      {{ form.start_at }}
+      {{ form.start_at.errors }}
+    </div>
+    <div>
+      <label for="{{ form.end_at.id_for_label }}">{{ form.end_at.label }}</label>
+      {{ form.end_at }}
+      {{ form.end_at.errors }}
+    </div>
+    <div>
+      <label for="{{ form.group_by.id_for_label }}">{{ form.group_by.label }}</label>
+      {{ form.group_by }}
+    </div>
+    <div>
+      <label for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+      {{ form.category }}
+    </div>
+    <div>
+      <label for="{{ form.tag.id_for_label }}">{{ form.tag.label }}</label>
+      {{ form.tag }}
+    </div>
+    <div>
+      <label for="{{ form.pickup_status.id_for_label }}">{{ form.pickup_status.label }}</label>
+      {{ form.pickup_status }}
+    </div>
+  </div>
+  <div class="actions">
+    <button type="submit">Apply filters</button>
+    <a class="button secondary" href="{% url 'bookings:summary' %}">Reset</a>
+    <a class="button secondary" href="{% url 'bookings:summary_print' %}{% if query_string %}?{{ query_string }}{% endif %}" target="_blank" rel="noopener">Print view</a>
+    <a class="button secondary" href="{% url 'bookings:summary_csv' %}{% if query_string %}?{{ query_string }}{% endif %}">Export CSV</a>
+  </div>
+</form>
+
+<div class="summary-stats">
+  <span class="badge">{{ total_lines }} unit{{ total_lines|pluralize }}</span>
+  <span class="badge ok">{{ picked_up_count }} picked up</span>
+  <span class="badge warn">{{ not_collected_count }} not collected</span>
+</div>
+
+{% if groups %}
+  {% for group in groups %}
+    <div class="card">
+      <h2 style="margin-top: 0;">
+        {% if group.unit %}
+          <a href="{% url 'bookings:unit_history' group.unit.pk %}">{{ group.title }}</a>
+        {% else %}
+          {{ group.title }}
+        {% endif %}
+      </h2>
+      {% if group.subtitle %}<p class="muted" style="margin-top: -0.5rem;">{{ group.subtitle }}</p>{% endif %}
+      <table>
+        <thead>
+          <tr>
+            {% if group_by == 'gear' %}
+              <th>Member</th>
+            {% else %}
+              <th>Unit</th>
+              <th>Category / Tag</th>
+            {% endif %}
+            <th>Period</th>
+            <th>Pickup status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in group.lines %}
+          <tr>
+            {% if group_by == 'gear' %}
+              <td>
+                {{ line.booking.member.display_name }}
+                {% if line.booking.member.telegram_handle %}
+                  <br><span class="muted">{{ line.booking.member.telegram_handle }}</span>
+                {% endif %}
+              </td>
+            {% else %}
+              <td>
+                <a href="{% url 'bookings:unit_history' line.gear_unit.pk %}">{{ line.gear_unit.display_label }}</a>
+              </td>
+              <td>
+                {{ line.gear_unit.model.category.name }}<br>
+                <span class="muted">{{ line.gear_unit.get_tag_display }}</span>
+              </td>
+            {% endif %}
+            <td>
+              {{ line.pickup_at|date:"Y-m-d H:i" }} → {{ line.return_at|date:"Y-m-d H:i" }}
+              <br><span class="muted">{{ line.booking.get_kind_display }}</span>
+            </td>
+            <td>
+              <span class="badge {% if line.is_picked_up %}ok{% else %}warn{% endif %}">
+                {{ line.pickup_status_label }}
+              </span>
+              {% if line.picked_up_at %}
+                <br><span class="muted">{{ line.picked_up_at|date:"Y-m-d H:i" }}{% if line.picked_up_by %} · {{ line.picked_up_by }}{% endif %}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endfor %}
+{% else %}
+  <p class="muted">No active bookings match this period and filter.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Book items — TT-kamerat gear{% endblock %}
+{% block content %}
+<h1>Book individual items</h1>
+<p class="muted">{{ pickup_at|date:"Y-m-d H:i" }} → {{ return_at|date:"Y-m-d H:i" }} · <a href="{% url 'bookings:availability' %}">Back</a></p>
+<form method="post">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <h2>Available units</h2>
+  {% if form.gear_unit_ids.field.choices %}
+  <div class="checkbox-row">{{ form.gear_unit_ids }}</div>
+  {{ form.gear_unit_ids.errors }}
+  {% else %}
+  <p>Nothing is free for these times.</p>
+  {% endif %}
+  <label for="id_notes">{{ notes_form.notes.label }}</label>
+  {{ notes_form.notes }}
+  <button type="submit" {% if not form.gear_unit_ids.field.choices %}disabled{% endif %}>Confirm booking</button>
+</form>
+{% endblock %}

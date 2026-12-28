@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ unit.display_label }} history — TT-kamerat gear{% endblock %}
+{% block content %}
+<p class="muted"><a href="{% url 'bookings:summary' %}">← Back to summary</a></p>
+<h1>{{ unit.display_label }}</h1>
+
+<div class="card">
+  <p style="margin-top: 0;">
+    <strong>Model:</strong> {{ unit.model.name }}<br>
+    <strong>Category:</strong> {{ unit.model.category.name }}<br>
+    <strong>Tag:</strong> <span class="badge">{{ unit.get_tag_display }}</span><br>
+    <strong>Status:</strong> <span class="badge {% if unit.is_loanable %}ok{% else %}warn{% endif %}">{{ unit.get_status_display }}</span>
+    {% if unit.serial_number %}<br><strong>Serial number:</strong> {{ unit.serial_number }}{% endif %}
+    {% if unit.location %}<br><strong>Location:</strong> {{ unit.location }}{% endif %}
+  </p>
+  {% if unit.condition_notes %}
+    <p><strong>Condition notes:</strong> {{ unit.condition_notes }}</p>
+  {% endif %}
+</div>
+
+<h2>Reported problems &amp; condition reports</h2>
+{% if condition_reports %}
+  <table>
+    <thead>
+      <tr>
+        <th>When</th>
+        <th>Severity</th>
+        <th>Summary</th>
+        <th>Reported by</th>
+        <th>State</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for report in condition_reports %}
+      <tr>
+        <td>{{ report.reported_at|date:"Y-m-d H:i" }}</td>
+        <td><span class="badge {% if report.severity == 'major' or report.severity == 'out_of_service' %}warn{% endif %}">{{ report.get_severity_display }}</span></td>
+        <td>
+          <strong>{{ report.title }}</strong>
+          {% if report.details %}<br><span class="muted">{{ report.details }}</span>{% endif %}
+        </td>
+        <td>{{ report.reported_by|default:"—" }}</td>
+        <td>
+          {% if report.resolved %}
+            <span class="badge ok">Resolved</span>
+            {% if report.resolved_at %}<br><span class="muted">{{ report.resolved_at|date:"Y-m-d H:i" }}</span>{% endif %}
+          {% else %}
+            <span class="badge warn">Open</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="muted">No condition reports recorded for this unit.</p>
+{% endif %}
+
+<h2>Booking &amp; pickup history</h2>
+{% if booking_lines %}
+  <table>
+    <thead>
+      <tr>
+        <th>Borrower</th>
+        <th>Period</th>
+        <th>Booking</th>
+        <th>Pickup</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in booking_lines %}
+      <tr>
+        <td>
+          {{ line.booking.member.display_name }}
+          {% if line.booking.member.telegram_handle %}
+            <br><span class="muted">{{ line.booking.member.telegram_handle }}</span>
+          {% endif %}
+        </td>
+        <td>{{ line.pickup_at|date:"Y-m-d H:i" }} → {{ line.return_at|date:"Y-m-d H:i" }}</td>
+        <td>
+          {{ line.booking.get_kind_display }}
+          {% if line.booking.status == 'cancelled' %}
+            <br><span class="badge warn">Cancelled</span>
+          {% endif %}
+        </td>
+        <td>
+          <span class="badge {% if line.is_picked_up %}ok{% else %}warn{% endif %}">
+            {{ line.pickup_status_label }}
+          </span>
+          {% if line.picked_up_at %}
+            <br><span class="muted">{{ line.picked_up_at|date:"Y-m-d H:i" }}{% if line.picked_up_by %} · {{ line.picked_up_by }}{% endif %}</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="muted">No bookings recorded for this unit yet.</p>
+{% endif %}
+{% endblock %}

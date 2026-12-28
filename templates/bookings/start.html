@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}New booking — TT-kamerat gear{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>New booking</h1>
+<p class="muted">Step 1 — choose when you will pick up and return the gear (local club time).</p>
+<form method="post" class="card">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="id_pickup_at">Pickup</label>
+  {{ form.pickup_at }}
+  {{ form.pickup_at.errors }}
+  <label for="id_return_at">Return</label>
+  {{ form.return_at }}
+  {{ form.return_at.errors }}
+  <button type="submit">See availability</button>
+</form>
+{% endblock %}

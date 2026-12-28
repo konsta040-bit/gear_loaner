@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Booking — TT-kamerat gear{% endblock %}
+{% block extra_head %}
+<script>
+function toggleLine(lineId, checked) {
+  var row = document.getElementById('line-' + lineId);
+  if (!row) return;
+  row.querySelectorAll('input, select, textarea').forEach(function(el) {
+    if (el.type === 'checkbox' && el.name === 'line_ids') return;
+    el.disabled = !checked;
+  });
+}
+function selectAllPickup(checked) {
+  document.querySelectorAll('input[name=line_ids]').forEach(function(el) {
+    if (!el.disabled) {
+      el.checked = checked;
+      var id = el.value;
+      toggleLine(id, checked);
+    }
+  });
+}
+</script>
+{% endblock %}
+{% block content %}
+<h1>Booking</h1>
+<p class="muted">
+  {{ booking.get_kind_display }} ·
+  {{ booking.pickup_at|date:"Y-m-d H:i" }} → {{ booking.return_at|date:"Y-m-d H:i" }}
+  {% if booking.status == 'cancelled' %}<span class="badge warn">Cancelled</span>{% endif %}
+</p>
+{% if booking.notes %}<p>{{ booking.notes }}</p>{% endif %}
+
+<div class="actions center">
+  {% if can_manage and booking.status == 'active' %}
+  <a class="button secondary" href="{% url 'bookings:edit' booking.pk %}">Edit</a>
+  <a class="button danger" href="{% url 'bookings:cancel' booking.pk %}">Cancel</a>
+  {% endif %}
+</div>
+
+<h2>Gear</h2>
+{% if pickup_open %}
+<form method="post">
+  {% csrf_token %}
+  {% if booking.kind != 'individual' %}
+  <p><button type="button" class="button secondary" onclick="selectAllPickup(true)">Select all</button>
+     <button type="button" class="button secondary" onclick="selectAllPickup(false)">Clear</button></p>
+  {% endif %}
+  <table>
+    <thead>
+      <tr>
+        {% if pickup_open %}<th>Pick up</th>{% endif %}
+        <th>Unit</th><th>Status</th><th>Swap</th><th>Report problem</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr id="line-{{ line.pk }}">
+        {% if pickup_open %}
+        <td>
+          {% if not line.is_picked_up %}
+          <input type="checkbox" name="line_ids" value="{{ line.pk }}"
+                 onchange="toggleLine('{{ line.pk }}', this.checked)">
+          {% else %}—{% endif %}
+        </td>
+        {% endif %}
+        <td><a href="{% url 'bookings:unit_history' line.gear_unit.pk %}">{{ line.gear_unit.display_label }}</a></td>
+        <td>
+          <span class="badge {% if line.is_picked_up %}ok{% else %}warn{% endif %}">
+            {{ line.pickup_status_label }}
+          </span>
+          {% if line.picked_up_at %}
+          <br><span class="muted">{{ line.picked_up_at|date:"Y-m-d H:i" }}{% if line.picked_up_by %} · {{ line.picked_up_by }}{% endif %}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if pickup_open and line.swap_targets %}
+          <select name="swap_{{ line.pk }}" disabled>
+            <option value="">Booked unit</option>
+            {% for unit in line.swap_targets %}
+            <option value="{{ unit.pk }}">{{ unit.display_label }}</option>
+            {% endfor %}
+          </select>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if pickup_open and not line.is_picked_up %}
+          <details>
+            <summary>Problem before pickup</summary>
+            <label>Summary <input type="text" name="problem_{{ line.pk }}_title" disabled maxlength="200"></label>
+            <label>Details <textarea name="problem_{{ line.pk }}_details" rows="2" disabled></textarea></label>
+            <label>Severity
+              <select name="problem_{{ line.pk }}_severity" disabled>
+                {% for val, label in problem_form.fields.severity.choices %}
+                <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </details>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="card">
+    <p><strong>Found damage or a problem?</strong> Fill in the problem fields above (saved to unit history), then message the gear team on Telegram: <strong>{{ telegram_handle }}</strong>. Include the unit name and your booking times.</p>
+    <p class="muted">Phase 1: send the message manually — the app does not post to Telegram yet.</p>
+  </div>
+
+  <div class="checkbox-row">
+    <label>
+      {{ confirm_form.condition_confirmed }}
+      <span>{{ confirm_form.condition_confirmed.label }}</span>
+    </label>
+  </div>
+  <button type="submit">Confirm pickup for selected units</button>
+</form>
+{% else %}
+<table>
+  <thead><tr><th>Unit</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for line in lines %}
+    <tr>
+      <td><a href="{% url 'bookings:unit_history' line.gear_unit.pk %}">{{ line.gear_unit.display_label }}</a></td>
+      <td><span class="badge {% if line.is_picked_up %}ok{% endif %}">{{ line.pickup_status_label }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

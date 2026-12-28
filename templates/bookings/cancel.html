@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Cancel booking — TT-kamerat gear{% endblock %}
+{% block content %}
+<h1>Cancel booking?</h1>
+<p class="muted">
+  {{ booking.get_kind_display }} ·
+  {{ booking.pickup_at|date:"Y-m-d H:i" }} → {{ booking.return_at|date:"Y-m-d H:i" }}
+</p>
+<p>This frees all units on the booking unless some gear has already been picked up.</p>
+<form method="post">
+  {% csrf_token %}
+  <button type="submit" class="danger">Yes, cancel booking</button>
+  <a class="button secondary" href="{% url 'bookings:detail' booking.pk %}">Keep booking</a>
+</form>
+{% endblock %}

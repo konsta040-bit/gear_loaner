@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Edit booking — TT-kamerat gear{% endblock %}
+{% block content %}
+<h1>Edit booking</h1>
+<p class="muted">{{ booking.get_kind_display }} · <a href="{% url 'bookings:detail' booking.pk %}">Back</a></p>
+<form method="post">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="id_pickup_at">Pickup</label>
+  {{ form.pickup_at }}
+  {{ form.pickup_at.errors }}
+  <label for="id_return_at">Return</label>
+  {{ form.return_at }}
+  {{ form.return_at.errors }}
+  {% if form.gear_unit_ids %}
+  <h2>Units</h2>
+  <div class="checkbox-row">{{ form.gear_unit_ids }}</div>
+  {{ form.gear_unit_ids.errors }}
+  {% endif %}
+  <button type="submit">Save changes</button>
+</form>
+{% endblock %}

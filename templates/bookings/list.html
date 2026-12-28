@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}My bookings — TT-kamerat gear{% endblock %}
+{% block content %}
+<h1>My bookings</h1>
+<p class="muted">Upcoming and active reservations.</p>
+<div class="actions center"><a class="button" href="{% url 'bookings:start' %}">New booking</a></div>
+{% if bookings %}
+<table>
+  <thead>
+    <tr><th>Pickup</th><th>Return</th><th>Type</th><th>Units</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for b in bookings %}
+    <tr>
+      <td>{{ b.pickup_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ b.return_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ b.get_kind_display }}</td>
+      <td>{{ b.lines.count }}</td>
+      <td><a href="{% url 'bookings:detail' b.pk %}">View</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No active bookings yet.</p>
+{% endif %}
+{% endblock %}

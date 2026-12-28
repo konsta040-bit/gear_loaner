@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Availability — TT-kamerat gear{% endblock %}
+{% block content %}
+<h1>Availability</h1>
+<p class="muted">
+  Pickup <strong>{{ pickup_at|date:"Y-m-d H:i" }}</strong> →
+  return <strong>{{ return_at|date:"Y-m-d H:i" }}</strong>.
+  <a href="{% url 'bookings:start' %}">Change times</a>
+</p>
+
+<h2>Individual gear</h2>
+<p>Book specific units ({{ by_model|length }} models with loanable stock).</p>
+{% if by_model %}
+<table>
+  <thead><tr><th>Model</th><th>Free</th><th>Taken</th></tr></thead>
+  <tbody>
+    {% for row in by_model %}
+    <tr>
+      <td>{{ row.model_name }}<br><span class="muted">{{ row.category_name }}</span></td>
+      <td><span class="badge {% if row.free_count %}ok{% endif %}">{{ row.free_count }} of {{ row.total_loanable }}</span></td>
+      <td>
+        {% if row.taken %}
+          <ul style="margin:0;padding-left:1.1rem;">
+          {% for unit, by_name in row.taken %}
+            <li>{{ unit.display_label }} — {{ by_name }}</li>
+          {% endfor %}
+          </ul>
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p><a class="button" href="{% url 'bookings:create_individual' %}">Book individual items</a></p>
+{% else %}
+<p class="muted">No loanable gear in inventory.</p>
+{% endif %}
+
+<h2>Group bookings</h2>
+{% if can_event %}
+<div class="card">
+  <strong>EVENT GEAR</strong>
+  <p>{{ event_free_count }} of {{ event_total }} event units free for your window.</p>
+  {% if event_overlaps %}
+  <p class="muted">Some units are already taken — a group booking books every unit that is still free:</p>
+  <ul>
+    {% for detail in event_overlaps %}
+    <li>{{ detail.gear_unit }} — {{ detail.booked_by_name }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if event_free_count %}
+  <a class="button" href="{% url 'bookings:create_group' 'event_gear' %}">Book available EVENT GEAR</a>
+  {% else %}
+  <p>Nothing left to book for EVENT GEAR in this window.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if can_all %}
+<div class="card">
+  <strong>ALL GEAR</strong>
+  <p>{{ all_free_count }} of {{ all_total }} loanable units free.</p>
+  {% if all_overlaps %}
+  <ul>
+    {% for detail in all_overlaps %}
+    <li>{{ detail.gear_unit }} — {{ detail.booked_by_name }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if all_free_count %}
+  <a class="button" href="{% url 'bookings:create_group' 'all_gear' %}">Book available ALL GEAR</a>
+  {% else %}
+  <p>No units available for ALL GEAR in this window.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if not can_event and not can_all %}
+<p class="muted">EVENT GEAR and ALL GEAR group bookings require board permission on your member profile.</p>
+{% endif %}
+{% endblock %}

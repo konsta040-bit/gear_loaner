@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}TT-kamerat gear booking{% endblock %}
+{% block content %}
+<h1>Gear booking</h1>
+<p class="muted">Camera gear reservations for members of Tampereen Teekkarikamerat.</p>
+<div class="tiles">
+  {% if user.is_authenticated %}
+  <a class="tile" href="{% url 'bookings:start' %}"><strong>New booking</strong>Pick your times and see what is free</a>
+  <a class="tile" href="{% url 'bookings:list' %}"><strong>My bookings</strong>Collect, change or cancel</a>
+  <a class="tile" href="{% url 'bookings:summary' %}"><strong>Who has what</strong>See all current reservations</a>
+  {% if user.is_staff %}
+  <a class="tile" href="{% url 'admin:index' %}"><strong>Admin</strong>Manage gear and members</a>
+  {% endif %}
+  {% else %}
+  <a class="tile" href="{% url 'members:login' %}"><strong>Sign in</strong>Book gear with your member account</a>
+  {% endif %}
+</div>
+{% endblock %}

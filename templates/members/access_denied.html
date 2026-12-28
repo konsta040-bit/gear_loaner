@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Access denied — TT-kamerat gear{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>No booking access</h1>
+<p>
+  Your account cannot book gear right now. A board member may need to confirm
+  membership or restore your access.
+</p>
+<div class="actions center"><a class="button secondary" href="{% url 'home' %}">Back</a></div>
+{% endblock %}

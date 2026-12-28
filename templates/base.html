@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TT-kamerat gear{% endblock %}</title>
+  {% include "includes/styles.html" %}
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% with current=request.resolver_match.view_name %}
+  <header class="site-head">
+    <nav class="site-nav main" aria-label="Main">
+      {% if user.is_authenticated %}
+      <a href="{% url 'bookings:list' %}"{% if current == 'bookings:list' %} aria-current="page"{% endif %}>My bookings</a>
+      <a href="{% url 'bookings:start' %}"{% if current == 'bookings:start' %} aria-current="page"{% endif %}>New booking</a>
+      <a href="{% url 'bookings:summary' %}"{% if current == 'bookings:summary' %} aria-current="page"{% endif %}>Who has what</a>
+      {% else %}
+      <a href="https://www.ttkamerat.fi/">ttkamerat.fi</a>
+      {% endif %}
+    </nav>
+    <a class="site-logo" href="{% url 'home' %}"><img src="https://www.ttkamerat.fi/content/images/2020/11/LOGO.png" alt="TT-kamerat gear"></a>
+    <div class="site-nav end">
+      {% if user.is_authenticated %}
+      <form method="post" action="{% url 'members:logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+      {% else %}
+      <a href="{% url 'members:login' %}"{% if current == 'members:login' %} aria-current="page"{% endif %}>Sign in</a>
+      {% endif %}
+    </div>
+  </header>
+  {% endwith %}
+  <main class="site-main {% block main_class %}{% endblock %}">
+    {% if messages %}
+    <ul class="messages">
+      {% for message in messages %}
+      <li class="{{ message.tags }}">{{ message }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-foot"><a href="https://www.ttkamerat.fi/">Tampereen Teekkarikamerat</a></footer>
+  <script>
+    // Copy column headings onto cells; phones show them as labels.
+    document.querySelectorAll('table').forEach(function (table) {
+      var heads = Array.from(table.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      table.querySelectorAll('tbody tr').forEach(function (row) {
+        Array.from(row.cells).forEach(function (cell, i) { cell.dataset.label = heads[i] || ''; });
+      });
+    });
+  </script>
+</body>
+</html>

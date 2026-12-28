@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Book {{ kind_label }} — TT-kamerat gear{% endblock %}
+{% block content %}
+<h1>Book {{ kind_label }}</h1>
+<p class="muted">{{ pickup_at|date:"Y-m-d H:i" }} → {{ return_at|date:"Y-m-d H:i" }}</p>
+<p><strong>{{ free_count }} of {{ total_count }}</strong> units will be added to this booking.</p>
+{% if overlaps %}
+<h2>Already taken (not included)</h2>
+<ul>
+  {% for detail in overlaps %}
+  <li>{{ detail.gear_unit }} — booked by {{ detail.booked_by_name }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if free_units %}
+<h2>Units you will book</h2>
+<ul>
+  {% for unit in free_units %}
+  <li>{{ unit.display_label }}</li>
+  {% endfor %}
+</ul>
+<form method="post">
+  {% csrf_token %}
+  <label for="id_notes">{{ notes_form.notes.label }}</label>
+  {{ notes_form.notes }}
+  <button type="submit">Confirm {{ kind_label }} booking</button>
+  <a class="button secondary" href="{% url 'bookings:availability' %}">Back</a>
+</form>
+{% else %}
+<p>No units are free — choose different times or book individual items.</p>
+<a class="button secondary" href="{% url 'bookings:availability' %}">Back</a>
+{% endif %}
+{% endblock %}

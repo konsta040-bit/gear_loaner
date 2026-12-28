@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gear summary — {{ start_at|date:"Y-m-d" }} to {{ end_at|date:"Y-m-d" }}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Muli:400,700,800&amp;display=swap">
+  <style>
+    body { font-family: Muli, system-ui, sans-serif; margin: 1.5rem auto; max-width: 60rem; padding: 0 1rem; color: #111; line-height: 1.4; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.25rem; }
+    h2 { font-size: 1.05rem; margin: 1.25rem 0 0.25rem; page-break-after: avoid; }
+    .muted { color: #555; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: 0.75rem; }
+    th, td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid #ccc; vertical-align: top; }
+    .group { page-break-inside: avoid; margin-bottom: 1rem; }
+    .no-print { margin-bottom: 1rem; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    @media print {
+      body { margin: 0; max-width: none; padding: 0; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button type="button" onclick="window.print()">Print</button>
+    <a href="{% url 'bookings:summary' %}">Back to summary</a>
+  </div>
+
+  <h1>TT-kamerat gear summary</h1>
+  <p class="muted">
+    Period: {{ start_at|date:"Y-m-d H:i" }} → {{ end_at|date:"Y-m-d H:i" }}
+    · Grouped {% if group_by == 'gear' %}by gear{% else %}by person{% endif %}
+    {% if category %}· Category: {{ category.name }}{% endif %}
+    {% if tag %}· Tag: {{ tag }}{% endif %}
+    {% if pickup_status %}· Pickup: {{ pickup_status }}{% endif %}
+    · {{ total_lines }} unit{{ total_lines|pluralize }}
+    · Printed {{ generated_at|date:"Y-m-d H:i" }}
+  </p>
+
+  {% if groups %}
+    {% for group in groups %}
+      <div class="group">
+        <h2>{{ group.title }}{% if group.subtitle %} <span class="muted">({{ group.subtitle }})</span>{% endif %}</h2>
+        <table>
+          <thead>
+            <tr>
+              {% if group_by == 'gear' %}
+                <th>Member</th>
+              {% else %}
+                <th>Unit</th>
+                <th>Category / Tag</th>
+              {% endif %}
+              <th>Period</th>
+              <th>Pickup status</th>
+              <th>Collected</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in group.lines %}
+            <tr>
+              {% if group_by == 'gear' %}
+                <td>{{ line.booking.member.display_name }}{% if line.booking.member.telegram_handle %} ({{ line.booking.member.telegram_handle }}){% endif %}</td>
+              {% else %}
+                <td>{{ line.gear_unit.display_label }}</td>
+                <td>{{ line.gear_unit.model.category.name }} · {{ line.gear_unit.get_tag_display }}</td>
+              {% endif %}
+              <td>{{ line.pickup_at|date:"Y-m-d H:i" }} → {{ line.return_at|date:"Y-m-d H:i" }}</td>
+              <td>{{ line.pickup_status_label }}</td>
+              <td>
+                {% if line.picked_up_at %}
+                  {{ line.picked_up_at|date:"Y-m-d H:i" }}{% if line.picked_up_by %} ({{ line.picked_up_by }}){% endif %}
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">No active bookings match this period and filter.</p>
+  {% endif %}
+</body>
+</html>
