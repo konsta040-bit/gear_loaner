@@ -66,12 +66,32 @@ class MemberAccessTests(TestCase):
         member_can_book_event_gear(user)
         member_can_book_all_gear(user)
 
-    def test_login_form_rejects_incomplete_member(self):
-        user, profile = MemberFactory.create(terms=False)
+    def test_login_form_rejects_non_member(self):
+        user, _ = MemberFactory.create(is_member=False)
         form = MemberAuthenticationForm(
             data={"username": user.username, "password": "test-pass-123"}
         )
         self.assertFalse(form.is_valid())
+
+    def test_first_login_prompts_terms_popup_with_link(self):
+        user, profile = MemberFactory.create(username="firstlogin", terms=False)
+        client = Client()
+        response = client.post(
+            reverse("members:login"),
+            {"username": user.username, "password": "test-pass-123"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse("members:accept_terms")))
+
+        terms_page = client.get(response.url)
+        self.assertEqual(terms_page.status_code, 200)
+        body = terms_page.content.decode()
+        self.assertIn("https://www.ttkamerat.fi/lainaustoiminta/", body)
+
+        accept = client.post(response.url, {"accept_terms": "on"})
+        self.assertEqual(accept.status_code, 302)
+        profile.refresh_from_db()
+        self.assertIsNotNone(profile.terms_accepted_at)
 
     def test_blocked_users_see_access_denied_page(self):
         deactivated, _ = MemberFactory.create(username="inactive", active=False)
@@ -90,6 +110,57 @@ class MemberAccessTests(TestCase):
                     reverse("members:access_denied"),
                     target_status_code=403,
                 )
+
+
+class SelfRegistrationTests(TestCase):
+    def test_register_creates_pending_member(self):
+        client = Client()
+        response = client.post(
+            reverse("members:register"),
+            {
+                "username": "newself",
+                "password1": "Str0ng-pass!",
+                "password2": "Str0ng-pass!",
+                "display_name": "New Self",
+                "telegram_handle": "@newself",
+                "contact_email": "new@example.com",
+                "accept_terms": "on",
+            },
+        )
+        self.assertRedirects(response, reverse("members:register_done"))
+        user = User.objects.get(username="newself")
+        profile = user.member_profile
+        self.assertFalse(profile.is_member)
+        self.assertTrue(profile.terms_accepted)
+        self.assertEqual(profile.display_name, "New Self")
+
+    def test_pending_member_cannot_log_in_until_approved(self):
+        client = Client()
+        client.post(
+            reverse("members:register"),
+            {
+                "username": "pending1",
+                "password1": "Str0ng-pass!",
+                "password2": "Str0ng-pass!",
+                "display_name": "Pending One",
+                "accept_terms": "on",
+            },
+        )
+        login = client.post(
+            reverse("members:login"),
+            {"username": "pending1", "password": "Str0ng-pass!"},
+        )
+        self.assertEqual(login.status_code, 200)
+        self.assertIn("membership", login.content.decode().lower())
+
+        profile = User.objects.get(username="pending1").member_profile
+        profile.is_member = True
+        profile.save()
+        self.assertTrue(client.login(username="pending1", password="Str0ng-pass!"))
+
+    def test_register_page_is_public(self):
+        response = Client().get(reverse("members:register"))
+        self.assertEqual(response.status_code, 200)
 
 
 class InviteFlowTests(TestCase):
@@ -123,6 +194,44 @@ class InviteFlowTests(TestCase):
         self.assertTrue(
             client.login(username="newbie", password="Str0ng-pass!")
         )
+
+    def test_invite_sets_password_when_terms_already_recorded(self):
+        user = User.objects.create_user(username="board_set_terms")
+        user.set_unusable_password()
+        user.save()
+        MemberProfile.objects.create(
+            user=user,
+            display_name="Board Set Terms",
+            is_member=True,
+            terms_accepted_at=timezone.now(),
+        )
+        token = AccessToken.create_for_user(
+            user=user, purpose=AccessToken.Purpose.INVITE
+        )
+        client = Client()
+        url = reverse("members:invite", kwargs={"token": token.token})
+        response = client.post(
+            url,
+            {
+                "new_password1": "Board-pass-9!",
+                "new_password2": "Board-pass-9!",
+            },
+        )
+        self.assertEqual(response.status_code, 302, response.content.decode())
+        self.assertTrue(
+            client.login(username="board_set_terms", password="Board-pass-9!")
+        )
+
+    def test_login_shows_member_access_message_not_password_hint(self):
+        user, _ = MemberFactory.create(username="notready", is_member=False)
+        response = Client().post(
+            reverse("members:login"),
+            {"username": user.username, "password": "test-pass-123"},
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("club membership", body.lower())
+        self.assertNotIn("did not match", body.lower())
 
     def test_expired_invite_shows_message(self):
         user, _ = MemberFactory.create(username="expired")

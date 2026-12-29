@@ -6,37 +6,74 @@
   Pickup <strong>{{ pickup_at|date:"Y-m-d H:i" }}</strong> →
   return <strong>{{ return_at|date:"Y-m-d H:i" }}</strong>.
   <a href="{% url 'bookings:start' %}">Change times</a>
+  · {{ free_unit_count }} units free in this window
 </p>
 
-<h2>Individual gear</h2>
-<p>Book specific units ({{ by_model|length }} models with loanable stock).</p>
+{% if can_book and cart_units %}
+<div class="card booking-cart">
+  <h2>Your booking</h2>
+  <p class="muted">We assign a free unit number automatically. Press <strong>Book</strong> again on a row to add another copy of the same model.</p>
+  <ul class="cart-list">
+    {% for unit in cart_units %}
+    <li>
+      <span>{{ unit.display_label }}</span>
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="remove">
+        <input type="hidden" name="unit_id" value="{{ unit.pk }}">
+        <button type="submit" class="link-button">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="confirm">
+    <label for="id_notes">{{ notes_form.notes.label }}</label>
+    {{ notes_form.notes }}
+    <div class="actions">
+      <button type="submit">Confirm booking</button>
+    </div>
+  </form>
+  <form method="post" class="inline-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="clear">
+    <button type="submit" class="secondary">Clear all</button>
+  </form>
+</div>
+{% endif %}
+
 {% if by_model %}
-<table>
-  <thead><tr><th>Model</th><th>Free</th><th>Taken</th></tr></thead>
+<p class="muted">Press <strong>Book</strong> on a model — you get the next free unit (#1, #2, …) for that row.</p>
+{% regroup by_model by category_name as categories %}
+{% for category in categories %}
+<h2>{{ category.grouper }}</h2>
+{% regroup category.list by tag_label as tags %}
+{% for tag in tags %}
+<h3>{{ tag.grouper }}</h3>
+<table class="table-availability">
+  <thead><tr><th class="model-col">Model</th><th class="free-col">Free</th><th class="taken-col">Taken</th><th class="book-col"></th></tr></thead>
   <tbody>
-    {% for row in by_model %}
-    <tr>
-      <td>{{ row.model_name }}<br><span class="muted">{{ row.category_name }}</span></td>
-      <td><span class="badge {% if row.free_count %}ok{% endif %}">{{ row.free_count }} of {{ row.total_loanable }}</span></td>
-      <td>
-        {% if row.taken %}
-          <ul style="margin:0;padding-left:1.1rem;">
-          {% for unit, by_name in row.taken %}
-            <li>{{ unit.display_label }} — {{ by_name }}</li>
-          {% endfor %}
-          </ul>
-        {% else %}—{% endif %}
-      </td>
-    </tr>
+    {% for row in tag.list %}
+    {% include "bookings/_availability_row.html" with row=row nested=False %}
+    {% for nested in row.nested_rows %}
+    {% include "bookings/_availability_row.html" with row=nested nested=True %}
+    {% endfor %}
     {% endfor %}
   </tbody>
 </table>
-<p><a class="button" href="{% url 'bookings:create_individual' %}">Book individual items</a></p>
+{% endfor %}
+{% endfor %}
 {% else %}
 <p class="muted">No loanable gear in inventory.</p>
 {% endif %}
 
-<h2>Group bookings</h2>
+{% if not can_book %}
+<p class="muted">Your account cannot create bookings. Contact a board member.</p>
+{% endif %}
+
+{% if can_event or can_all %}
+<h2>Group bookings (board)</h2>
 {% if can_event %}
 <div class="card">
   <strong>EVENT GEAR</strong>
@@ -75,8 +112,5 @@
   {% endif %}
 </div>
 {% endif %}
-
-{% if not can_event and not can_all %}
-<p class="muted">EVENT GEAR and ALL GEAR group bookings require board permission on your member profile.</p>
 {% endif %}
 {% endblock %}

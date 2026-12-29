@@ -9,31 +9,234 @@
   }
   .filter-grid label { margin-top: 0.25rem; }
   .summary-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin: 1rem 0; }
+  .site-main.wide { max-width: 88rem; }
+  .filters { margin-top: 1.25rem; }
+  .custom-range { margin-top: 1rem; }
+
+  .week-title { margin: 1rem 0 0; text-align: center; font-size: clamp(0.95rem, 2.5vw, 1.15rem); }
+  .week-nav { display: flex; justify-content: center; gap: 0.5rem; margin: 1rem 0; }
+  .week-nav .button { margin: 0; padding: 0.6rem 1rem; }
+  .week-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 1rem 0;
+    padding-bottom: 0.25rem;
+  }
+  .week-calendar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    column-gap: 0.5rem;
+    row-gap: 0;
+    grid-auto-rows: minmax(2.15rem, auto);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    isolation: isolate;
+  }
+  .day-header {
+    position: relative;
+    z-index: 2;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--surface);
+  }
+  .day-header.today { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .day-column {
+    z-index: 0;
+    min-height: calc(var(--week-lanes, 1) * 3.15rem);
+    border: 1px solid var(--line);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: var(--surface);
+    pointer-events: none;
+  }
+  .day-column.today {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .day-header h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.35rem; margin: 0; color: var(--ink); font-size: 0.9rem; line-height: 1.35; }
+  .day-header h3 span { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+  .week-empty {
+    position: relative;
+    z-index: 1;
+    grid-column: 1 / -1;
+    margin: 0.4rem 0;
+    padding: 1.5rem 0.5rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+    background: transparent;
+    border: none;
+  }
+  .entry { margin: 0; padding: 0.45rem 0.5rem; border-left: 3px solid #e0a800; border-radius: 4px; background: var(--bg); font-size: 0.8rem; line-height: 1.4; overflow-wrap: anywhere; min-height: 3.25rem; }
+  .entry.week-bar {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    align-self: center;
+    width: auto;
+    border-left-width: 2px;
+    border-radius: 3px;
+    padding: 0.28rem 0.32rem;
+    font-size: 0.7rem;
+    line-height: 1.28;
+    min-height: 0;
+    margin: 0.22rem 0;
+    overflow: hidden;
+  }
+  .entry.week-bar.span-start { margin-left: 0.32rem; }
+  .entry.week-bar.span-end { margin-right: 0.32rem; }
+  .entry.week-bar.continues-before { margin-left: 0; }
+  .entry.week-bar.continues-after { margin-right: 0; }
+  .entry.week-bar.span-start:not(.span-end) { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
+  .entry.week-bar.span-end:not(.span-start) { border-top-right-radius: 3px; border-bottom-right-radius: 3px; border-left: none; box-shadow: inset 2px 0 0 #e0a800; }
+  .entry.week-bar.span-start.span-end { border-radius: 3px; }
+  .entry.week-bar.collected.span-end:not(.span-start) { box-shadow: inset 2px 0 0 #2e8b57; }
+  .entry.week-bar.continues-before { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; box-shadow: inset 2px 0 0 #e0a800; }
+  .entry.week-bar.continues-before.collected { box-shadow: inset 2px 0 0 #2e8b57; }
+  .entry.week-bar.continues-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .entry.week-bar .entry-title { font-size: 0.76rem; margin-bottom: 0.08rem; line-height: 1.25; }
+  .entry.week-bar .entry-gear { margin: 0.06rem 0; font-size: 0.68rem; line-height: 1.25; }
+  .entry.week-bar .times { margin: 0.08rem 0; font-size: 0.64rem; line-height: 1.25; }
+  .entry.week-bar .badge { font-size: 0.62rem; padding: 0.08rem 0.28rem; }
+  .entry.week-bar .open { margin-top: 0.18rem; font-size: 0.68rem; }
+  .booking-kind-highlight {
+    font-weight: 700;
+    color: #c62828;
+    letter-spacing: 0.02em;
+    font-size: 1.05rem;
+  }
+  .entry.week-bar .booking-kind-highlight {
+    font-size: 0.82rem;
+  }
+  .entry.collected { border-left-color: #2e8b57; }
+  .entry-title { display: block; font-size: 0.88rem; font-weight: 700; margin-bottom: 0.15rem; }
+  .entry-gear { margin: 0.15rem 0; color: var(--ink); }
+  .entry-gear .more { color: var(--muted); font-weight: 600; }
+  .entry .times { margin: 0.2rem 0; color: var(--muted); font-size: 0.76rem; line-height: 1.35; }
+  .entry .badge { font-size: 0.72rem; }
+  .entry .open { display: block; margin-top: 0.3rem; font-size: 0.78rem; font-weight: 600; }
+  @media (min-width: 900px) {
+    .week-scroll { overflow-x: visible; }
+    .week-calendar { min-width: 0; }
+  }
+  @media (max-width: 899px) {
+    .week-scroll {
+      --week-gap: 0.35rem;
+      /* Three day columns fit the screen; swipe for the rest of the week. */
+      --day-col: calc((100% - 2 * var(--week-gap)) / 3);
+      scroll-snap-type: x proximity;
+    }
+    .week-calendar {
+      width: calc(7 * var(--day-col) + 6 * var(--week-gap));
+      grid-template-columns: repeat(7, var(--day-col));
+      column-gap: var(--week-gap);
+      row-gap: 0;
+    }
+    .day-header {
+      scroll-snap-align: start;
+      padding: 0.4rem;
+    }
+    .day-header h3 { font-size: 0.78rem; }
+    .entry.week-bar { padding: 0.24rem 0.28rem; font-size: 0.66rem; margin: 0.18rem 0; }
+    .entry.week-bar.span-start { margin-left: 0.24rem; }
+    .entry.week-bar.span-end { margin-right: 0.24rem; }
+    .entry.week-bar .entry-title { font-size: 0.7rem; }
+    .entry.week-bar .times { font-size: 0.6rem; }
+    .entry .open { display: none; }
+    .week-hint { display: block; margin: -0.5rem 0 0.75rem; text-align: center; font-size: 0.8rem; }
+  }
+  .week-hint { display: none; }
+  @media (max-width: 480px) {
+    .week-nav .button { flex: 1; padding: 0.6rem 0.4rem; font-size: 0.9rem; }
+  }
 </style>
 {% endblock %}
+{% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Who has what</h1>
+{% if is_week %}
+<h2 class="week-title">Week {{ week_start|date:"W" }} · {{ week_start|date:"D j M Y" }} – {{ week_end|date:"D j M Y" }}</h2>
+<nav class="week-nav" aria-label="Week">
+  <a class="button secondary" rel="prev" href="?{{ prev_week_query }}" aria-label="Previous week">← Previous</a>
+  <a class="button{% if not is_current_week %} secondary{% endif %}" href="?{{ this_week_query }}"{% if is_current_week %} aria-current="date"{% endif %}>This week</a>
+  <a class="button secondary" rel="next" href="?{{ next_week_query }}" aria-label="Next week">Next →</a>
+</nav>
+{% else %}
 <p class="muted">
   Active bookings overlapping {{ start_at|date:"Y-m-d H:i" }} → {{ end_at|date:"Y-m-d H:i" }}.
+  <br><a href="?{{ range_week_query }}">Back to week calendar</a>
 </p>
+{% endif %}
 
-<form method="get" class="card">
+<div class="summary-stats">
+  <span class="badge">{{ total_lines }} unit{{ total_lines|pluralize }}</span>
+  <span class="badge ok">{{ picked_up_count }} picked up</span>
+  <span class="badge warn">{{ not_collected_count }} not collected</span>
+</div>
+
+{% if is_week %}
+<p class="muted week-hint">Showing 3 days — swipe sideways for the full week</p>
+<div class="week-scroll" tabindex="0" aria-label="Week calendar, three days visible — swipe for more">
+<div class="week-calendar" style="--week-lanes: {{ week_lane_count }};">
+  {% for day in week_days %}
+  <div class="day-header{% if day.is_today %} today{% endif %}" style="grid-column: {{ forloop.counter }}; grid-row: 1;">
+    <h3><time datetime="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:"D j M" }}</time>{% if day.is_today %}<span>Today</span>{% endif %}</h3>
+  </div>
+  {% endfor %}
+  {% for day in week_days %}
+  <div class="day-column{% if day.is_today %} today{% endif %}" style="grid-column: {{ forloop.counter }}; grid-row: 2 / span {{ week_lane_count }};" aria-hidden="true"></div>
+  {% endfor %}
+  {% for lane in week_lanes %}
+    {% for bar in lane %}
+    {% with entry=bar.entry %}
+    <article class="entry week-bar{% if entry.all_picked_up %} collected{% endif %}{% if bar.span_single_day %} span-start span-end{% elif bar.continues_from_prior_week %} continues-before{% else %} span-start{% endif %}{% if bar.continues_into_next_week %} continues-after{% elif not bar.span_single_day %} span-end{% endif %}"
+      style="grid-column: {{ bar.col_start|add:1 }} / {{ bar.col_end|add:1 }}; grid-row: {{ forloop.parentloop.counter|add:1 }};">
+      {% if entry.unit %}
+        <span class="entry-title">{{ entry.unit.display_label }}</span>
+        <span class="entry-gear">{{ entry.booking.member.display_name }}</span>
+      {% else %}
+        <span class="entry-title">{{ entry.booking.member.display_name }}</span>
+        <p class="entry-gear">
+          {% if entry.booking.kind != "individual" %}<span class="booking-kind-highlight">{{ entry.booking.get_kind_display }}</span> · {% endif %}
+          {% for line in entry.preview_lines %}{{ line.gear_unit.display_label }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if entry.more_lines %}<span class="more">, +{{ entry.more_lines|length }}</span>{% endif %}
+        </p>
+      {% endif %}
+      <div class="times">
+        <div>Out {% if bar.show_pickup_time %}<strong>{{ entry.pickup_at|date:"D j H:i" }}</strong>{% else %}<span class="muted">…</span>{% endif %}</div>
+        <div>Back {% if bar.show_return_time %}<strong>{{ entry.return_at|date:"D j H:i" }}</strong>{% else %}<span class="muted">…</span>{% endif %}</div>
+      </div>
+      <span class="badge {% if entry.all_picked_up %}ok{% else %}warn{% endif %}">{{ entry.status_label }}</span>
+      {% if bar.can_open %}<a class="open" href="{% url 'bookings:detail' entry.booking.pk %}">Open booking</a>{% endif %}
+    </article>
+    {% endwith %}
+    {% endfor %}
+  {% empty %}
+  <p class="week-empty" style="grid-row: 2;">Nothing booked this week</p>
+  {% endfor %}
+</div>
+</div>
+<script>
+(function () {
+  if (!window.matchMedia("(max-width: 899px)").matches) return;
+  var today = document.querySelector(".week-scroll .day-header.today");
+  if (today) today.scrollIntoView({ inline: "center", block: "nearest" });
+})();
+</script>
+{% endif %}
+
+<form method="get" class="card filters">
+  {% if is_week %}<input type="hidden" name="week" value="{{ week_start|date:'Y-m-d' }}">{% endif %}
   {% if form.non_field_errors %}
     <ul class="errorlist">
       {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
     </ul>
   {% endif %}
   <div class="filter-grid">
-    <div>
-      <label for="{{ form.start_at.id_for_label }}">{{ form.start_at.label }}</label>
-      {{ form.start_at }}
-      {{ form.start_at.errors }}
-    </div>
-    <div>
-      <label for="{{ form.end_at.id_for_label }}">{{ form.end_at.label }}</label>
-      {{ form.end_at }}
-      {{ form.end_at.errors }}
-    </div>
     <div>
       <label for="{{ form.group_by.id_for_label }}">{{ form.group_by.label }}</label>
       {{ form.group_by }}
@@ -51,6 +254,21 @@
       {{ form.pickup_status }}
     </div>
   </div>
+  <details class="custom-range"{% if not is_week or form.errors %} open{% endif %}>
+    <summary>Custom dates (shown as a list)</summary>
+    <div class="filter-grid">
+      <div>
+        <label for="{{ form.start_at.id_for_label }}">{{ form.start_at.label }}</label>
+        {{ form.start_at }}
+        {{ form.start_at.errors }}
+      </div>
+      <div>
+        <label for="{{ form.end_at.id_for_label }}">{{ form.end_at.label }}</label>
+        {{ form.end_at }}
+        {{ form.end_at.errors }}
+      </div>
+    </div>
+  </details>
   <div class="actions">
     <button type="submit">Apply filters</button>
     <a class="button secondary" href="{% url 'bookings:summary' %}">Reset</a>
@@ -59,13 +277,8 @@
   </div>
 </form>
 
-<div class="summary-stats">
-  <span class="badge">{{ total_lines }} unit{{ total_lines|pluralize }}</span>
-  <span class="badge ok">{{ picked_up_count }} picked up</span>
-  <span class="badge warn">{{ not_collected_count }} not collected</span>
-</div>
-
-{% if groups %}
+{% if is_week %}
+{% elif groups %}
   {% for group in groups %}
     <div class="card">
       <h2 style="margin-top: 0;">
@@ -110,7 +323,9 @@
             {% endif %}
             <td>
               {{ line.pickup_at|date:"Y-m-d H:i" }} → {{ line.return_at|date:"Y-m-d H:i" }}
-              <br><span class="muted">{{ line.booking.get_kind_display }}</span>
+              {% if line.booking.kind != "individual" %}
+              <br><span class="booking-kind-highlight">{{ line.booking.get_kind_display }}</span>
+              {% endif %}
             </td>
             <td>
               <span class="badge {% if line.is_picked_up %}ok{% else %}warn{% endif %}">

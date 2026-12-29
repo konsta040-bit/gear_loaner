@@ -1,0 +1,28 @@
+{# Expects `form` and `units` in booking order; `picked_up_ids` is optional. #}
+<div class="unit-picker">
+{% with selected=form.gear_unit_ids.value %}
+{% regroup units by model.category.name as categories %}
+{% for category in categories %}
+<h3>{{ category.grouper }}</h3>
+{% regroup category.list by get_tag_display as tags %}
+{% for tag in tags %}
+<h4>{{ tag.grouper }}</h4>
+<div class="unit-picker__models">
+{% regroup tag.list by model as models %}
+{% for model in models %}
+<fieldset class="unit-group">
+  <legend>{{ model.grouper.name }}</legend>
+  <div class="checkbox-row">
+    {% for unit in model.list %}
+    {% with value=unit.pk|stringformat:"d" %}
+    <label><input type="checkbox" name="gear_unit_ids" value="{{ value }}"{% if value in selected %} checked{% endif %}> <span>#{{ unit.unit_number }}{% if unit.label %} {{ unit.label }}{% endif %}{% if unit.pk in picked_up_ids %} <span class="muted">(picked up — keep)</span>{% endif %}</span></label>
+    {% endwith %}
+    {% endfor %}
+  </div>
+</fieldset>
+{% endfor %}
+</div>
+{% endfor %}
+{% endfor %}
+{% endwith %}
+</div>

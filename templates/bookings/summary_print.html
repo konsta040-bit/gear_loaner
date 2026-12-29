@@ -24,7 +24,7 @@
 <body>
   <div class="no-print">
     <button type="button" onclick="window.print()">Print</button>
-    <a href="{% url 'bookings:summary' %}">Back to summary</a>
+    <a href="{% url 'bookings:summary' %}?{{ query_string }}">Back to summary</a>
   </div>
 
   <h1>TT-kamerat gear summary</h1>

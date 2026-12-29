@@ -7,6 +7,7 @@ from bookings.services import (
     BookingOverlapError,
     cancel_booking,
     create_booking,
+    find_overlaps_for_units,
     intervals_overlap,
     update_booking_times,
 )
@@ -164,3 +165,45 @@ class PostgresExclusionTests(TestCase):
                 line.save()
         booking_b.delete()
         booking_a.delete()
+
+
+class OverlapDetailLabelTests(TestCase):
+    def test_booked_by_name_uses_telegram_handle(self):
+        user, profile = make_member("alice")
+        profile.telegram_handle = "alice_tt"
+        profile.display_name = "Alice Example"
+        profile.save()
+        unit = make_unit()
+        pickup, return_at = window()
+        create_booking(
+            user=user,
+            member=profile,
+            kind=Booking.Kind.INDIVIDUAL,
+            pickup_at=pickup,
+            return_at=return_at,
+            gear_unit_ids=[unit.pk],
+        )
+        overlaps = find_overlaps_for_units(
+            [unit], pickup, return_at
+        )
+        self.assertEqual(overlaps[0].booked_by_name, "@alice_tt")
+
+    def test_booked_by_name_falls_back_to_display_name(self):
+        user, profile = make_member("bob")
+        profile.telegram_handle = ""
+        profile.display_name = "Bob Board"
+        profile.save()
+        unit = make_unit("Other body", number=2)
+        pickup, return_at = window()
+        create_booking(
+            user=user,
+            member=profile,
+            kind=Booking.Kind.INDIVIDUAL,
+            pickup_at=pickup,
+            return_at=return_at,
+            gear_unit_ids=[unit.pk],
+        )
+        overlaps = find_overlaps_for_units(
+            [unit], pickup, return_at
+        )
+        self.assertEqual(overlaps[0].booked_by_name, "Bob Board")

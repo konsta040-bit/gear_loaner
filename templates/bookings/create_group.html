@@ -14,11 +14,19 @@
 {% endif %}
 {% if free_units %}
 <h2>Units you will book</h2>
+{% regroup free_units by model.category.name as categories %}
+{% for category in categories %}
+<h3>{{ category.grouper }}</h3>
+{% regroup category.list by get_tag_display as tags %}
+{% for tag in tags %}
+<h4>{{ tag.grouper }}</h4>
 <ul>
-  {% for unit in free_units %}
-  <li>{{ unit.display_label }}</li>
+  {% for unit in tag.list %}
+  <li>{{ unit.model.name }} #{{ unit.unit_number }}{% if unit.label %} <span class="muted">{{ unit.label }}</span>{% endif %}</li>
   {% endfor %}
 </ul>
+{% endfor %}
+{% endfor %}
 <form method="post">
   {% csrf_token %}
   <label for="id_notes">{{ notes_form.notes.label }}</label>

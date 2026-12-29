@@ -3,9 +3,23 @@
 {% block main_class %}narrow{% endblock %}
 {% block content %}
 <h1>Sign in</h1>
-<p class="muted">Club members only. Open your invite link from Telegram if you have not set a password yet.</p>
+<p class="muted">
+  Club members only.
+  <a href="{% url 'members:register' %}">Create an account</a>
+  or open an invite link from Telegram if an admin created your login.
+</p>
 {% if form.errors %}
-<p class="errorlist">Please check your username and password.</p>
+<div class="errorlist">
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    {{ field.errors }}
+  {% endfor %}
+  {% if not form.non_field_errors %}
+    {% if form.username.errors or form.password.errors %}
+  <p>The username or password did not match. Usernames are case-sensitive. If you have never finished an invite link, use that first instead of this page.</p>
+    {% endif %}
+  {% endif %}
+</div>
 {% endif %}
 <form method="post" class="card">
   {% csrf_token %}

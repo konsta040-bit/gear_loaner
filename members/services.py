@@ -1,7 +1,9 @@
 """Member access helpers shared by views, admin and (later) the Telegram bot."""
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import AccessToken, MemberProfile
 
@@ -62,6 +64,32 @@ def member_can_book_all_gear(user):
             "You do not have permission to book ALL GEAR as a group."
         )
     return profile
+
+
+def register_self_service_member(form):
+    """Create a user and profile from a valid ``MemberRegistrationForm``.
+
+    Membership stays unconfirmed (``is_member=False``) until an admin approves.
+    """
+    from .forms import MemberRegistrationForm
+
+    if not isinstance(form, MemberRegistrationForm):
+        raise TypeError("form must be a MemberRegistrationForm")
+    if not form.is_valid():
+        raise ValueError("form is not valid")
+
+    with transaction.atomic():
+        user = form.save()
+        profile = MemberProfile.objects.create(
+            user=user,
+            display_name=form.cleaned_data["display_name"].strip(),
+            telegram_handle=(form.cleaned_data.get("telegram_handle") or "").strip(),
+            contact_email=(form.cleaned_data.get("contact_email") or "").strip(),
+            is_member=False,
+            terms_accepted_at=timezone.now(),
+            is_active_member=True,
+        )
+    return user, profile
 
 
 def build_access_url(request, access_token):

@@ -16,6 +16,8 @@ class MemberAccessMiddleware:
         "healthcheck",
         "members:login",
         "members:logout",
+        "members:register",
+        "members:register_done",
         "members:invite",
         "members:password_reset",
         "members:accept_terms",

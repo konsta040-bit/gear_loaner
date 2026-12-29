@@ -39,7 +39,19 @@ if not DEBUG and SECRET_KEY == "django-insecure-local-development-only":
 ALLOWED_HOSTS = _env_list(
     "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver"
 )
+
+# Origins allowed for CSRF Referer/Origin checks (required for HTTPS in Django 4+).
+# In DEBUG, local runserver URLs are added automatically below.
 CSRF_TRUSTED_ORIGINS = _env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+if DEBUG:
+    for origin in (
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost",
+        "http://127.0.0.1",
+    ):
+        if origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -160,6 +172,11 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Without these Django falls back to /accounts/login/ and /accounts/profile/,
+# which do not exist in this project.
+LOGIN_URL = "members:login"
+LOGIN_REDIRECT_URL = "home"
+
 # Shown on pickup problem reports (phase 1: manual Telegram message, no bot).
 GEAR_TEAM_TELEGRAM_HANDLE = os.environ.get(
     "GEAR_TEAM_TELEGRAM_HANDLE", "@ttkamerat_gear"
@@ -167,8 +184,14 @@ GEAR_TEAM_TELEGRAM_HANDLE = os.environ.get(
 
 # Behind Caddy (HTTPS termination) in production.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-if not DEBUG:
+
+# Secure session/CSRF cookies only over HTTPS. If these are True but you open the
+# site via http://127.0.0.1:8000 (Docker loopback), login POSTs fail CSRF checks.
+_COOKIE_SECURE = _env_bool("DJANGO_COOKIE_SECURE", default=not DEBUG)
+if _COOKIE_SECURE:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True

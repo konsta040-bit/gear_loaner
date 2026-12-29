@@ -1,13 +1,64 @@
 {% extends "base.html" %}
 {% block title %}Loan terms — TT-kamerat gear{% endblock %}
-{% block main_class %}narrow{% endblock %}
+{% block extra_head %}
+<style>
+  .terms-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 1000;
+  }
+  .terms-modal {
+    background: #fff;
+    color: #111;
+    max-width: 30rem;
+    width: 100%;
+    padding: 1.5rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  }
+  .terms-modal h1 {
+    margin-top: 0;
+    font-size: 1.4rem;
+  }
+  .terms-modal .actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+</style>
+{% endblock %}
 {% block content %}
-<h1>Loan terms</h1>
-<p class="muted">Before you can book gear you must accept the club loan terms.</p>
-<form method="post">
-  {% csrf_token %}
-  <div class="checkbox-row"><label>{{ form.accept_terms }} <span>{{ form.accept_terms.label }}</span></label></div>
-  {{ form.accept_terms.errors }}
-  <button type="submit">Accept and continue</button>
-</form>
+<div class="terms-backdrop" role="dialog" aria-modal="true" aria-labelledby="terms-title">
+  <div class="terms-modal">
+    <h1 id="terms-title">Accept loan terms</h1>
+    <p>
+      Before booking gear, please read the club loan instructions and terms:
+      <a href="https://www.ttkamerat.fi/lainaustoiminta/" target="_blank" rel="noopener">
+        ttkamerat.fi/lainaustoiminta/
+      </a>
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <div class="checkbox-row">
+        <label>{{ form.accept_terms }} <span>{{ form.accept_terms.label }}</span></label>
+      </div>
+      {{ form.accept_terms.errors }}
+      <div class="actions">
+        <button type="submit">Accept and continue</button>
+      </div>
+    </form>
+    <form method="post" action="{% url 'members:logout' %}" style="margin-top: 0.75rem;">
+      {% csrf_token %}
+      <button type="submit" class="link-button">Sign out</button>
+    </form>
+  </div>
+</div>
 {% endblock %}

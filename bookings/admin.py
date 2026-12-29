@@ -70,16 +70,40 @@ class BookingAdmin(admin.ModelAdmin):
 class BookingLineAdmin(admin.ModelAdmin):
     list_display = (
         "gear_unit",
-        "booking",
+        "member_display",
+        "member_telegram",
+        "member_email",
         "pickup_at",
         "return_at",
         "counts_for_overlap",
         "picked_up_at",
     )
-    list_filter = ("counts_for_overlap", "pickup_at")
+    list_filter = ("counts_for_overlap", "pickup_at", "booking__kind")
     search_fields = (
         "gear_unit__label",
         "gear_unit__model__name",
         "booking__member__display_name",
+        "booking__member__telegram_handle",
+        "booking__member__contact_email",
+        "booking__member__user__email",
     )
     autocomplete_fields = ("booking", "gear_unit", "picked_up_by")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            "gear_unit__model",
+            "booking__member__user",
+        )
+
+    @admin.display(description="Member", ordering="booking__member__display_name")
+    def member_display(self, obj):
+        return obj.booking.member.display_name
+
+    @admin.display(description="Telegram", ordering="booking__member__telegram_handle")
+    def member_telegram(self, obj):
+        return obj.booking.member.telegram_handle or "—"
+
+    @admin.display(description="Email", ordering="booking__member__contact_email")
+    def member_email(self, obj):
+        profile = obj.booking.member
+        return profile.contact_email or profile.user.email or "—"

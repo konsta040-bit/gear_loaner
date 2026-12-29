@@ -47,7 +47,7 @@ class OverlapDetail:
 
     @property
     def booked_by_name(self):
-        return str(self.conflicting_line.booking.member)
+        return self.conflicting_line.booking.member.booking_list_label
 
 
 def intervals_overlap(pickup_a, return_a, pickup_b, return_b) -> bool:
@@ -60,6 +60,34 @@ def intervals_overlap(pickup_a, return_a, pickup_b, return_b) -> bool:
 def validate_time_window(pickup_at, return_at):
     if pickup_at >= return_at:
         raise BookingError("Return time must be after pickup time.")
+
+
+TAG_ORDER = {GearUnit.Tag.EVENT: 0, GearUnit.Tag.NON_EVENT: 1}
+
+
+def category_booking_priority(category_name: str) -> int:
+    """Pickers list bodies and lenses before other categories (alphabetical within each tier)."""
+    name = category_name.casefold()
+    if "body" in name or "bodies" in name:
+        return 0
+    if "lens" in name or "lenses" in name:
+        return 1
+    return 2
+
+
+def booking_order_key(unit: GearUnit):
+    """Bodies/lenses first, then category name, EVENT before NON-EVENT, model, number."""
+    category = unit.model.category.name
+    model = unit.model.name
+    return (
+        category_booking_priority(category),
+        category.lower(),
+        category,
+        TAG_ORDER.get(unit.tag, len(TAG_ORDER)),
+        model.lower(),
+        model,
+        unit.unit_number,
+    )
 
 
 def loanable_units_for_kind(kind: str):
@@ -131,7 +159,7 @@ def units_available_for_window(
     exclude_booking_id=None,
 ) -> tuple[list[GearUnit], list[OverlapDetail]]:
     validate_time_window(pickup_at, return_at)
-    units = list(loanable_units_for_kind(kind))
+    units = sorted(loanable_units_for_kind(kind), key=booking_order_key)
     overlaps = find_overlaps_for_units(
         units,
         pickup_at,
@@ -421,15 +449,37 @@ def user_may_manage_booking(booking: Booking, user, profile: MemberProfile | Non
     return booking.member_id == profile.pk
 
 
+# Battery models shown under matching digital bodies on the availability page only.
+BODY_BATTERY_ACCESSORIES: dict[str, list[str]] = {
+    "Canon 6D": ["LP-E6 battery"],
+    "Canon EOS R + EF-RF adapter": ["LP-E6 battery"],
+    "Canon EOS R6 + EF-RF adapter": ["LP-E6 battery"],
+    "Canon EOS R7 + EF-RF adapter": ["LP-E6 battery"],
+    "Canon EOS RP + EF-RF adapter": ["LP-E17 battery"],
+    "Canon 200D": ["LP-E17 battery", "LP-E17 Dummy Battery"],
+}
+
+BATTERY_MODELS_NESTED_ON_AVAILABILITY = {
+    name for names in BODY_BATTERY_ACCESSORIES.values() for name in names
+}
+
+
 @dataclass
 class ModelAvailability:
     model_id: int
     model_name: str
     category_name: str
+    tag: str
+    tag_label: str
     total_loanable: int
     free_count: int
     free_units: list[GearUnit]
     taken: list[tuple[GearUnit, str]]
+    nested_rows: list["ModelAvailability"] | None = None
+
+    def __post_init__(self):
+        if self.nested_rows is None:
+            self.nested_rows = []
 
 
 def availability_by_model(
@@ -438,10 +488,14 @@ def availability_by_model(
     *,
     exclude_booking_id=None,
 ) -> list[ModelAvailability]:
-    """Loanable units grouped by model with overlap info for the booking window."""
+    """Loanable units per model and tag, with overlap info for the window.
+
+    A model with units in both tags gets one row under each tag.
+    """
     validate_time_window(pickup_at, return_at)
-    units = list(
-        GearUnit.objects.loanable().select_related("model", "model__category")
+    units = sorted(
+        GearUnit.objects.loanable().select_related("model", "model__category"),
+        key=booking_order_key,
     )
     overlaps = find_overlaps_for_units(
         units,
@@ -450,20 +504,22 @@ def availability_by_model(
         exclude_booking_id=exclude_booking_id,
     )
     overlap_by_unit = {detail.gear_unit.pk: detail for detail in overlaps}
-    by_model: dict[int, ModelAvailability] = {}
+    by_model: dict[tuple[int, str], ModelAvailability] = {}
     for unit in units:
-        bucket = by_model.get(unit.model_id)
+        bucket = by_model.get((unit.model_id, unit.tag))
         if bucket is None:
             bucket = ModelAvailability(
                 model_id=unit.model_id,
                 model_name=unit.model.name,
                 category_name=unit.model.category.name,
+                tag=unit.tag,
+                tag_label=unit.get_tag_display(),
                 total_loanable=0,
                 free_count=0,
                 free_units=[],
                 taken=[],
             )
-            by_model[unit.model_id] = bucket
+            by_model[unit.model_id, unit.tag] = bucket
         bucket.total_loanable += 1
         conflict = overlap_by_unit.get(unit.pk)
         if conflict is None:
@@ -471,10 +527,27 @@ def availability_by_model(
             bucket.free_units.append(unit)
         else:
             bucket.taken.append((unit, conflict.booked_by_name))
-    return sorted(
-        by_model.values(),
-        key=lambda row: (row.category_name.lower(), row.model_name.lower()),
-    )
+    return list(by_model.values())
+
+
+def nest_battery_rows_under_bodies(
+    rows: list[ModelAvailability],
+) -> list[ModelAvailability]:
+    """Hide mapped batteries from their own category; show them under body rows."""
+    by_name_tag = {(row.model_name, row.tag): row for row in rows}
+    for row in rows:
+        row.nested_rows = []
+    display: list[ModelAvailability] = []
+    for row in rows:
+        if row.model_name in BATTERY_MODELS_NESTED_ON_AVAILABILITY:
+            continue
+        accessories = BODY_BATTERY_ACCESSORIES.get(row.model_name, ())
+        for battery_name in accessories:
+            nested = by_name_tag.get((battery_name, row.tag))
+            if nested is not None:
+                row.nested_rows.append(nested)
+        display.append(row)
+    return display
 
 
 @transaction.atomic

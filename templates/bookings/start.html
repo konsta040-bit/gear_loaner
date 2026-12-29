@@ -7,11 +7,11 @@
 <form method="post" class="card">
   {% csrf_token %}
   {{ form.non_field_errors }}
-  <label for="id_pickup_at">Pickup</label>
-  {{ form.pickup_at }}
+  <label for="id_pickup_at_0">Pickup</label>
+  <div class="datetime-pair">{{ form.pickup_at }}</div>
   {{ form.pickup_at.errors }}
-  <label for="id_return_at">Return</label>
-  {{ form.return_at }}
+  <label for="id_return_at_0">Return</label>
+  <div class="datetime-pair">{{ form.return_at }}</div>
   {{ form.return_at.errors }}
   <button type="submit">See availability</button>
 </form>

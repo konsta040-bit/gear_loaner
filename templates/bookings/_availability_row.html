@@ -1,0 +1,25 @@
+<tr class="{% if nested %}nested-row{% else %}availability-row{% endif %}">
+  <td class="model-col">{% if nested %}↳ {% endif %}{{ row.model_name }}</td>
+  <td class="free-col"><span class="badge {% if row.free_count %}ok{% endif %}">{{ row.free_count }}/{{ row.total_loanable }}</span></td>
+  <td class="taken-col">
+    {% if row.taken %}
+      <ul class="taken-list">
+      {% for unit, by_name in row.taken %}
+        <li>{{ unit.display_label }} — {{ by_name }}</li>
+      {% endfor %}
+      </ul>
+    {% else %}—{% endif %}
+  </td>
+  <td class="book-col book-cell">
+    {% if can_book and row.can_add_more %}
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add">
+        <input type="hidden" name="model_id" value="{{ row.model_id }}">
+        <input type="hidden" name="tag" value="{{ row.tag }}">
+        <button type="submit" class="secondary book-row">Book</button>
+      </form>
+    {% elif can_book and row.free_count %}<span class="muted">In cart</span>
+    {% else %}—{% endif %}
+  </td>
+</tr>

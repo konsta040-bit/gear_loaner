@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -21,13 +25,19 @@ from .forms import (
     PickupConfirmForm,
     ProblemReportForm,
     SummaryFilterForm,
+    ceil_half_hour,
+    floor_half_hour,
+    is_half_hour,
 )
 from .models import Booking
 from .services import (
     BookingError,
     BookingOverlapError,
     availability_by_model,
+    booking_order_key,
+    nest_battery_rows_under_bodies,
     cancel_booking,
+    category_booking_priority,
     confirm_pickup_lines,
     create_booking,
     report_pickup_problem,
@@ -38,14 +48,18 @@ from .services import (
     user_may_manage_booking,
 )
 from .summary import (
-    default_summary_window,
+    build_week_calendar,
     group_summary_lines,
+    parse_week,
     summary_lines_queryset,
     unit_history_data,
+    week_start_for,
+    week_window,
     write_summary_csv,
 )
 
 SESSION_WINDOW_KEY = "booking_window"
+SESSION_CART_KEY = "booking_cart"
 
 
 def _require_profile(request):
@@ -73,6 +87,7 @@ def _store_window(request, pickup_at, return_at):
         "pickup_at": pickup_at.isoformat(),
         "return_at": return_at.isoformat(),
     }
+    request.session.pop(SESSION_CART_KEY, None)
 
 
 def _load_window(request):
@@ -87,7 +102,14 @@ def _load_window(request):
         pickup = timezone.make_aware(pickup)
     if timezone.is_naive(ret):
         ret = timezone.make_aware(ret)
+    if not (is_half_hour(pickup) and is_half_hour(ret)):
+        # Stored before half-hour steps were introduced: choose again.
+        return None, None
     return pickup, ret
+
+
+def _unit_choices(units):
+    return [(str(unit.pk), unit.display_label) for unit in units]
 
 
 def _fmt_dt_local(dt):
@@ -99,6 +121,89 @@ def _booking_error_message(exc):
     if isinstance(exc, BookingOverlapError):
         return str(exc) or "Those times overlap another booking."
     return str(exc)
+
+
+def _sort_availability_rows(rows):
+    return sorted(
+        rows,
+        key=lambda row: (
+            category_booking_priority(row.category_name),
+            row.category_name.lower(),
+            0 if row.tag == GearUnit.Tag.EVENT else 1,
+            row.model_name.lower(),
+        ),
+    )
+
+
+def _iter_availability_rows(rows):
+    for row in rows:
+        yield row
+        yield from row.nested_rows or []
+
+
+def _find_availability_row(rows, *, model_id: int, tag: str):
+    for row in _iter_availability_rows(rows):
+        if row.model_id == model_id and row.tag == tag:
+            return row
+    return None
+
+
+def _next_unit_for_row(row, cart_ids: set[int]):
+    for unit in sorted(row.free_units, key=lambda u: u.unit_number):
+        if unit.pk not in cart_ids:
+            return unit
+    return None
+
+
+def _cart_ids(request) -> list[int]:
+    raw = request.session.get(SESSION_CART_KEY) or []
+    return [int(pk) for pk in raw]
+
+
+def _save_cart(request, ids: list[int]):
+    request.session[SESSION_CART_KEY] = ids
+    request.session.modified = True
+
+
+def _prune_cart_ids(cart_ids, free_unit_pks: set[int]):
+    return [pk for pk in cart_ids if pk in free_unit_pks]
+
+
+def _edit_cart_key(booking_pk: int) -> str:
+    return f"booking_edit_cart_{booking_pk}"
+
+
+def _edit_cart_ids(request, booking_pk: int) -> list[int] | None:
+    raw = request.session.get(_edit_cart_key(booking_pk))
+    if raw is None:
+        return None
+    return [int(pk) for pk in raw]
+
+
+def _save_edit_cart(request, booking_pk: int, ids: list[int]):
+    request.session[_edit_cart_key(booking_pk)] = ids
+    request.session.modified = True
+
+
+def _clear_edit_cart(request, booking_pk: int):
+    request.session.pop(_edit_cart_key(booking_pk), None)
+
+
+def _prune_edit_cart_ids(cart_ids, free_unit_pks: set[int], locked_ids: set[int]):
+    """Drop units that are no longer free; always keep picked-up lines."""
+    return [
+        pk
+        for pk in cart_ids
+        if pk in free_unit_pks or pk in locked_ids
+    ]
+
+
+def _edit_picked_up_ids(booking: Booking) -> set[int]:
+    return set(
+        booking.lines.filter(picked_up_at__isnull=False).values_list(
+            "gear_unit_id", flat=True
+        )
+    )
 
 
 @require_http_methods(["GET"])
@@ -131,17 +236,18 @@ def booking_start(request):
             return redirect("bookings:availability")
     else:
         pickup, ret = _load_window(request)
-        initial = {}
-        if pickup and ret:
-            initial = {
-                "pickup_at": _fmt_dt_local(pickup),
-                "return_at": _fmt_dt_local(ret),
-            }
+        if pickup is None:
+            pickup = ceil_half_hour(timezone.now())
+            ret = pickup + timedelta(days=1)
+        initial = {
+            "pickup_at": _fmt_dt_local(pickup),
+            "return_at": _fmt_dt_local(ret),
+        }
         form = DateTimeWindowForm(initial=initial)
     return render(request, "bookings/start.html", {"form": form})
 
 
-@require_http_methods(["GET"])
+@require_http_methods(["GET", "POST"])
 def booking_availability(request):
     profile = _require_profile(request)
     pickup, ret = _load_window(request)
@@ -149,7 +255,109 @@ def booking_availability(request):
         messages.info(request, "Choose pickup and return times first.")
         return redirect("bookings:start")
 
-    by_model = availability_by_model(pickup, ret)
+    by_model = nest_battery_rows_under_bodies(
+        _sort_availability_rows(availability_by_model(pickup, ret))
+    )
+    free_units, _ = units_available_for_window(Booking.Kind.INDIVIDUAL, pickup, ret)
+    free_unit_pks = {unit.pk for unit in free_units}
+    cart_ids = _prune_cart_ids(_cart_ids(request), free_unit_pks)
+    if cart_ids != _cart_ids(request):
+        _save_cart(request, cart_ids)
+    cart_id_set = set(cart_ids)
+    notes_form = NotesForm()
+    can_book = True
+
+    if request.method == "POST":
+        try:
+            member_can_book(request.user)
+        except Exception as exc:
+            messages.error(request, str(exc))
+            return redirect("bookings:start")
+
+        action = request.POST.get("action", "")
+        if action == "add":
+            try:
+                model_id = int(request.POST["model_id"])
+                tag = request.POST["tag"]
+            except (KeyError, ValueError):
+                messages.error(request, "Could not add that item.")
+            else:
+                row = _find_availability_row(by_model, model_id=model_id, tag=tag)
+                if row is None:
+                    messages.error(request, "That item is not available.")
+                else:
+                    unit = _next_unit_for_row(row, cart_id_set)
+                    if unit is None:
+                        messages.warning(
+                            request,
+                            f"No more free units for {row.model_name} ({row.tag_label}).",
+                        )
+                    else:
+                        cart_ids.append(unit.pk)
+                        _save_cart(request, cart_ids)
+                        messages.success(
+                            request,
+                            f"Added {unit.display_label} — confirm below when ready.",
+                        )
+            return redirect("bookings:availability")
+
+        if action == "remove":
+            try:
+                unit_pk = int(request.POST["unit_id"])
+            except (KeyError, ValueError):
+                messages.error(request, "Could not remove that item.")
+            else:
+                cart_ids = [pk for pk in cart_ids if pk != unit_pk]
+                _save_cart(request, cart_ids)
+            return redirect("bookings:availability")
+
+        if action == "clear":
+            _save_cart(request, [])
+            return redirect("bookings:availability")
+
+        if action == "confirm":
+            notes_form = NotesForm(request.POST)
+            if not cart_ids:
+                messages.error(request, "Add at least one item with Book.")
+            elif notes_form.is_valid():
+                try:
+                    booking = create_booking(
+                        user=request.user,
+                        member=profile,
+                        kind=Booking.Kind.INDIVIDUAL,
+                        pickup_at=pickup,
+                        return_at=ret,
+                        gear_unit_ids=cart_ids,
+                        notes=notes_form.cleaned_data["notes"],
+                    )
+                except (BookingError, BookingOverlapError) as exc:
+                    messages.error(request, _booking_error_message(exc))
+                else:
+                    request.session.pop(SESSION_CART_KEY, None)
+                    del request.session[SESSION_WINDOW_KEY]
+                    messages.success(request, "Booking confirmed.")
+                    return redirect("bookings:detail", pk=booking.pk)
+    else:
+        try:
+            member_can_book(request.user)
+        except Exception:
+            can_book = False
+
+    def _mark_can_add(rows):
+        for row in rows:
+            row.can_add_more = _next_unit_for_row(row, cart_id_set) is not None
+            if row.nested_rows:
+                _mark_can_add(row.nested_rows)
+
+    _mark_can_add(by_model)
+
+    cart_units = sorted(
+        GearUnit.objects.filter(pk__in=cart_ids).select_related(
+            "model", "model__category"
+        ),
+        key=booking_order_key,
+    )
+
     event_free, event_overlaps = units_available_for_window(
         Booking.Kind.EVENT_GEAR, pickup, ret
     )
@@ -169,6 +377,12 @@ def booking_availability(request):
             "pickup_at": pickup,
             "return_at": ret,
             "by_model": by_model,
+            "model_count": len({row.model_id for row in by_model}),
+            "cart_units": cart_units,
+            "cart_id_set": cart_id_set,
+            "notes_form": notes_form,
+            "can_book": can_book,
+            "free_unit_count": len(free_units),
             "event_free_count": len(event_free),
             "event_total": event_total,
             "event_overlaps": event_overlaps,
@@ -181,63 +395,7 @@ def booking_availability(request):
     )
 
 
-@require_http_methods(["GET", "POST"])
-def booking_create_individual(request):
-    profile = _require_profile(request)
-    try:
-        member_can_book(request.user)
-    except Exception as exc:
-        messages.error(request, str(exc))
-        return redirect("bookings:start")
-
-    pickup, ret = _load_window(request)
-    if pickup is None:
-        return redirect("bookings:start")
-
-    by_model = availability_by_model(pickup, ret)
-    unit_choices = []
-    for row in by_model:
-        for unit in row.free_units:
-            unit_choices.append(
-                (str(unit.pk), f"{unit.display_label} ({row.model_name})")
-            )
-
-    if request.method == "POST":
-        form = IndividualUnitsForm(request.POST, unit_choices=unit_choices)
-        notes_form = NotesForm(request.POST)
-        if form.is_valid() and notes_form.is_valid():
-            ids = [int(pk) for pk in form.cleaned_data["gear_unit_ids"]]
-            try:
-                booking = create_booking(
-                    user=request.user,
-                    member=profile,
-                    kind=Booking.Kind.INDIVIDUAL,
-                    pickup_at=pickup,
-                    return_at=ret,
-                    gear_unit_ids=ids,
-                    notes=notes_form.cleaned_data["notes"],
-                )
-            except (BookingError, BookingOverlapError) as exc:
-                messages.error(request, _booking_error_message(exc))
-            else:
-                del request.session[SESSION_WINDOW_KEY]
-                messages.success(request, "Booking confirmed.")
-                return redirect("bookings:detail", pk=booking.pk)
-    else:
-        form = IndividualUnitsForm(unit_choices=unit_choices)
-        notes_form = NotesForm()
-
-    return render(
-        request,
-        "bookings/create_individual.html",
-        {
-            "form": form,
-            "notes_form": notes_form,
-            "pickup_at": pickup,
-            "return_at": ret,
-            "by_model": by_model,
-        },
-    )
+booking_create_individual = booking_availability
 
 
 @require_http_methods(["GET", "POST"])
@@ -398,6 +556,64 @@ def booking_detail(request, pk):
     )
 
 
+def _individual_edit_context(request, booking):
+    """Availability table + session cart for editing an individual booking."""
+    pickup_at = booking.pickup_at
+    return_at = booking.return_at
+    by_model = nest_battery_rows_under_bodies(
+        _sort_availability_rows(
+            availability_by_model(
+                pickup_at,
+                return_at,
+                exclude_booking_id=booking.pk,
+            )
+        )
+    )
+    free_units, _ = units_available_for_window(
+        Booking.Kind.INDIVIDUAL,
+        pickup_at,
+        return_at,
+        exclude_booking_id=booking.pk,
+    )
+    free_unit_pks = {unit.pk for unit in free_units}
+    picked_up_ids = _edit_picked_up_ids(booking)
+    cart_ids = _edit_cart_ids(request, booking.pk)
+    if cart_ids is None:
+        cart_ids = list(booking.lines.values_list("gear_unit_id", flat=True))
+        _save_edit_cart(request, booking.pk, cart_ids)
+    pruned = _prune_edit_cart_ids(cart_ids, free_unit_pks, picked_up_ids)
+    if pruned != cart_ids:
+        cart_ids = pruned
+        _save_edit_cart(request, booking.pk, cart_ids)
+    cart_id_set = set(cart_ids)
+
+    def _mark_can_add(rows):
+        for row in rows:
+            row.can_add_more = _next_unit_for_row(row, cart_id_set) is not None
+            if row.nested_rows:
+                _mark_can_add(row.nested_rows)
+
+    _mark_can_add(by_model)
+
+    cart_units = []
+    if cart_ids:
+        cart_units = sorted(
+            GearUnit.objects.filter(pk__in=cart_ids).select_related(
+                "model", "model__category"
+            ),
+            key=booking_order_key,
+        )
+    return {
+        "pickup_at": pickup_at,
+        "return_at": return_at,
+        "by_model": by_model,
+        "cart_units": cart_units,
+        "picked_up_ids": picked_up_ids,
+        "can_book": True,
+        "free_unit_count": len(free_units),
+    }
+
+
 @require_http_methods(["GET", "POST"])
 def booking_edit(request, pk):
     booking, profile = _get_booking_for_user(request, pk)
@@ -405,44 +621,88 @@ def booking_edit(request, pk):
         messages.error(request, "Only active bookings can be edited.")
         return redirect("bookings:detail", pk=pk)
 
-    unit_choices = []
-    if booking.kind == Booking.Kind.INDIVIDUAL:
-        by_model = availability_by_model(
-            booking.pickup_at,
-            booking.return_at,
-            exclude_booking_id=booking.pk,
-        )
-        for row in by_model:
-            for unit in row.free_units:
-                unit_choices.append(
-                    (str(unit.pk), f"{unit.display_label} ({row.model_name})")
+    is_individual = booking.kind == Booking.Kind.INDIVIDUAL
+    time_initial = {
+        "pickup_at": _fmt_dt_local(floor_half_hour(booking.pickup_at)),
+        "return_at": _fmt_dt_local(ceil_half_hour(booking.return_at)),
+    }
+
+    if request.method == "POST" and is_individual:
+        action = request.POST.get("action", "")
+        redirect_to = redirect("bookings:edit", pk=pk)
+
+        if action == "add":
+            by_model = nest_battery_rows_under_bodies(
+                _sort_availability_rows(
+                    availability_by_model(
+                        booking.pickup_at,
+                        booking.return_at,
+                        exclude_booking_id=booking.pk,
+                    )
                 )
-        for line in booking.lines.filter(picked_up_at__isnull=False):
-            unit = line.gear_unit
-            unit_choices.append(
-                (str(unit.pk), f"{unit.display_label} (picked up — keep)")
             )
-        # Deduplicate while preserving order
-        seen = set()
-        deduped = []
-        for pk_str, label in unit_choices:
-            if pk_str in seen:
-                continue
-            seen.add(pk_str)
-            deduped.append((pk_str, label))
-        unit_choices = deduped
-        initial_units = [
-            str(pk)
-            for pk in booking.lines.values_list("gear_unit_id", flat=True)
-        ]
-    else:
-        initial_units = []
+            cart_ids = _edit_cart_ids(request, booking.pk) or []
+            cart_id_set = set(cart_ids)
+            try:
+                model_id = int(request.POST["model_id"])
+                tag = request.POST["tag"]
+            except (KeyError, ValueError):
+                messages.error(request, "Could not add that item.")
+            else:
+                row = _find_availability_row(by_model, model_id=model_id, tag=tag)
+                if row is None:
+                    messages.error(request, "That item is not available.")
+                else:
+                    unit = _next_unit_for_row(row, cart_id_set)
+                    if unit is None:
+                        messages.warning(
+                            request,
+                            f"No more free units for {row.model_name} ({row.tag_label}).",
+                        )
+                    else:
+                        cart_ids.append(unit.pk)
+                        _save_edit_cart(request, booking.pk, cart_ids)
+                        messages.success(
+                            request,
+                            f"Added {unit.display_label} — save below when ready.",
+                        )
+            return redirect_to
+
+        if action == "remove":
+            picked_up_ids = _edit_picked_up_ids(booking)
+            try:
+                unit_pk = int(request.POST["unit_id"])
+            except (KeyError, ValueError):
+                messages.error(request, "Could not remove that item.")
+            else:
+                if unit_pk in picked_up_ids:
+                    messages.error(
+                        request,
+                        "Picked-up units cannot be removed from the booking.",
+                    )
+                else:
+                    cart_ids = _edit_cart_ids(request, booking.pk) or []
+                    cart_ids = [pk for pk in cart_ids if pk != unit_pk]
+                    _save_edit_cart(request, booking.pk, cart_ids)
+            return redirect_to
+
+        if action == "clear":
+            picked_up_ids = _edit_picked_up_ids(booking)
+            if picked_up_ids:
+                messages.error(
+                    request,
+                    "Clear all is not allowed while units are picked up.",
+                )
+            else:
+                _save_edit_cart(request, booking.pk, [])
+            return redirect_to
 
     if request.method == "POST":
         form = EditBookingForm(
             request.POST,
             booking=booking,
-            unit_choices=unit_choices,
+            unit_choices=[],
+            units_via_cart=is_individual,
         )
         if form.is_valid():
             pickup = form.cleaned_data["pickup_at"]
@@ -452,22 +712,19 @@ def booking_edit(request, pk):
             if timezone.is_naive(ret):
                 ret = timezone.make_aware(ret)
             try:
-                if (
-                    pickup != booking.pickup_at
-                    or ret != booking.return_at
-                ):
+                if pickup != booking.pickup_at or ret != booking.return_at:
                     update_booking_times(
                         booking, pickup_at=pickup, return_at=ret
                     )
                     booking.refresh_from_db()
-                if booking.kind == Booking.Kind.INDIVIDUAL:
-                    ids = [
-                        int(x)
-                        for x in form.cleaned_data["gear_unit_ids"]
-                    ]
+                if is_individual:
+                    cart_ids = _edit_cart_ids(request, booking.pk) or []
+                    if not cart_ids:
+                        raise BookingError("Add at least one item with Book.")
                     update_individual_booking_units(
-                        booking, gear_unit_ids=ids, user=request.user
+                        booking, gear_unit_ids=cart_ids, user=request.user
                     )
+                    _clear_edit_cart(request, booking.pk)
             except (BookingError, BookingOverlapError) as exc:
                 messages.error(request, _booking_error_message(exc))
             else:
@@ -476,19 +733,18 @@ def booking_edit(request, pk):
     else:
         form = EditBookingForm(
             booking=booking,
-            unit_choices=unit_choices,
-            initial={
-                "pickup_at": _fmt_dt_local(booking.pickup_at),
-                "return_at": _fmt_dt_local(booking.return_at),
-                "gear_unit_ids": initial_units,
-            },
+            unit_choices=[],
+            units_via_cart=is_individual,
+            initial=time_initial,
         )
 
-    return render(
-        request,
-        "bookings/edit.html",
-        {"booking": booking, "form": form},
-    )
+    context = {
+        "booking": booking,
+        "form": form,
+    }
+    if is_individual:
+        context.update(_individual_edit_context(request, booking))
+    return render(request, "bookings/edit.html", context)
 
 
 @require_http_methods(["GET", "POST"])
@@ -514,20 +770,22 @@ def booking_cancel_view(request, pk):
     )
 
 
-def _resolve_summary_filters(request):
-    default_start, default_end = default_summary_window()
-    if request.GET:
-        form = SummaryFilterForm(request.GET)
-    else:
-        form = SummaryFilterForm(
-            initial={
-                "start_at": _fmt_dt_local(default_start),
-                "end_at": _fmt_dt_local(default_end),
-                "group_by": "person",
-            }
-        )
+def _summary_query(request, **overrides):
+    """Current filters as a query string, without blanks or any date selection."""
+    params = {
+        key: value
+        for key, value in request.GET.items()
+        if value and key not in ("start_at", "end_at", "week")
+    }
+    return urlencode({**params, **overrides})
 
-    start_at, end_at = default_start, default_end
+
+def _resolve_summary_filters(request):
+    """Resolve filters and period: a custom start/end range, else a Mon–Sun week."""
+    form = SummaryFilterForm(request.GET or None)
+    week_start = parse_week(request.GET.get("week"))
+    start_at, end_at = week_window(week_start)
+    is_week = True
     group_by = "person"
     category = None
     tag = ""
@@ -535,12 +793,14 @@ def _resolve_summary_filters(request):
 
     if request.GET and form.is_valid():
         cleaned = form.cleaned_data
-        start_at = cleaned.get("start_at") or default_start
-        end_at = cleaned.get("end_at") or default_end
-        if timezone.is_naive(start_at):
-            start_at = timezone.make_aware(start_at)
-        if timezone.is_naive(end_at):
-            end_at = timezone.make_aware(end_at)
+        custom_start = cleaned.get("start_at")
+        custom_end = cleaned.get("end_at")
+        if custom_start or custom_end:
+            is_week = False
+            week = timezone.timedelta(days=7)
+            start_at = custom_start or custom_end - week
+            end_at = custom_end or custom_start + week
+            week_start = week_start_for(timezone.localdate(start_at))
         group_by = cleaned.get("group_by") or "person"
         category = cleaned.get("category")
         tag = cleaned.get("tag") or ""
@@ -562,19 +822,43 @@ def _resolve_summary_filters(request):
         "tag": tag,
         "pickup_status": pickup_status,
         "lines_qs": lines_qs,
+        "is_week": is_week,
+        "week_start": week_start,
+        # Reproduces exactly this period and these filters on other pages.
+        "query_string": (
+            _summary_query(request, week=week_start.isoformat())
+            if is_week
+            else request.GET.urlencode()
+        ),
     }
 
 
 @require_http_methods(["GET"])
 def booking_summary(request):
-    _require_profile(request)
+    profile = _require_profile(request)
     ctx = _resolve_summary_filters(request)
     groups = group_summary_lines(ctx["lines_qs"], group_by=ctx["group_by"])
     total_lines = sum(len(g.lines) for g in groups)
     picked_up_count = sum(
         1 for g in groups for line in g.lines if line.is_picked_up
     )
-    query_string = request.GET.urlencode()
+
+    week_start = ctx["week_start"]
+    week = timezone.timedelta(days=7)
+    week_days = []
+    week_lanes = []
+    week_lane_count = 1
+    if ctx["is_week"]:
+        week_days, week_lanes = build_week_calendar(
+            groups, week_start, ctx["group_by"]
+        )
+        for lane in week_lanes:
+            for bar in lane:
+                # The detail page is a 404 for anyone who can't manage the booking.
+                bar.can_open = user_may_manage_booking(
+                    bar.entry.booking, request.user, profile
+                )
+        week_lane_count = max(len(week_lanes), 1)
 
     return render(
         request,
@@ -585,7 +869,21 @@ def booking_summary(request):
             "total_lines": total_lines,
             "picked_up_count": picked_up_count,
             "not_collected_count": total_lines - picked_up_count,
-            "query_string": query_string,
+            "week_days": week_days,
+            "week_lanes": week_lanes,
+            "week_lane_count": week_lane_count,
+            "week_end": week_start + timezone.timedelta(days=6),
+            "prev_week_query": _summary_query(
+                request, week=(week_start - week).isoformat()
+            ),
+            "this_week_query": _summary_query(request),
+            "next_week_query": _summary_query(
+                request, week=(week_start + week).isoformat()
+            ),
+            "range_week_query": _summary_query(
+                request, week=week_start.isoformat()
+            ),
+            "is_current_week": week_start == week_start_for(timezone.localdate()),
         },
     )
 

@@ -1,21 +1,22 @@
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from .forms import MemberAuthenticationForm
 from .middleware import access_denied
-from .views import accept_invite, accept_terms, password_reset
+from .views import (
+    MemberLoginView,
+    accept_invite,
+    accept_terms,
+    password_reset,
+    register,
+    register_done,
+)
 
 app_name = "members"
 
 urlpatterns = [
-    path(
-        "login/",
-        LoginView.as_view(
-            template_name="members/login.html",
-            authentication_form=MemberAuthenticationForm,
-        ),
-        name="login",
-    ),
+    path("register/", register, name="register"),
+    path("register/done/", register_done, name="register_done"),
+    path("login/", MemberLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="home"), name="logout"),
     path("invite/<str:token>/", accept_invite, name="invite"),
     path("reset/<str:token>/", password_reset, name="password_reset"),

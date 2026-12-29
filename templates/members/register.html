@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Create account — TT-kamerat gear{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>Create account</h1>
+<p class="muted">
+  Sign up with your details. A board member will confirm club membership in
+  the admin before you can book gear.
+</p>
+<form method="post" class="card">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="id_username">Username</label>
+  {{ form.username }}
+  {% if form.username.help_text %}<div class="helptext">{{ form.username.help_text }}</div>{% endif %}
+  {{ form.username.errors }}
+  <label for="id_password1">Password</label>
+  {{ form.password1 }}
+  {% if form.password1.help_text %}<div class="helptext">{{ form.password1.help_text }}</div>{% endif %}
+  {{ form.password1.errors }}
+  <label for="id_password2">Password confirmation</label>
+  {{ form.password2 }}
+  {{ form.password2.errors }}
+  <label for="id_display_name">{{ form.display_name.label }}</label>
+  {{ form.display_name }}
+  {% if form.display_name.help_text %}<div class="helptext">{{ form.display_name.help_text }}</div>{% endif %}
+  {{ form.display_name.errors }}
+  <label for="id_telegram_handle">{{ form.telegram_handle.label }}</label>
+  {{ form.telegram_handle }}
+  {% if form.telegram_handle.help_text %}<div class="helptext">{{ form.telegram_handle.help_text }}</div>{% endif %}
+  {{ form.telegram_handle.errors }}
+  <label for="id_contact_email">{{ form.contact_email.label }}</label>
+  {{ form.contact_email }}
+  {% if form.contact_email.help_text %}<div class="helptext">{{ form.contact_email.help_text }}</div>{% endif %}
+  {{ form.contact_email.errors }}
+  <p class="muted">
+    Read the loan instructions and terms:
+    <a href="https://www.ttkamerat.fi/lainaustoiminta/" target="_blank" rel="noopener">ttkamerat.fi/lainaustoiminta/</a>
+  </p>
+  <div class="checkbox-row"><label>{{ form.accept_terms }} <span>{{ form.accept_terms.label }}</span></label></div>
+  {{ form.accept_terms.errors }}
+  <button type="submit">Submit for approval</button>
+</form>
+<p class="muted" style="margin-top: 1.5rem;">
+  Already have an account? <a href="{% url 'members:login' %}">Sign in</a>.
+  If an admin sent you an invite link, use that instead of this page.
+</p>
+{% endblock %}

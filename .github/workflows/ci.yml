@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: ttk_gear_test
+          POSTGRES_USER: ttk_gear
+          POSTGRES_PASSWORD: ttk_gear_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ttk_gear -d ttk_gear_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      POSTGRES_DB: ttk_gear_test
+      POSTGRES_USER: ttk_gear
+      POSTGRES_PASSWORD: ttk_gear_test_password
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      DJANGO_SECRET_KEY: ci-only-secret-key
+      DJANGO_DEBUG: "False"
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check project
+        run: python manage.py check
+
+      - name: Check migrations are complete
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests (PostgreSQL)
+        run: python manage.py test
+
+      - name: Validate reviewed gear CSV imports cleanly (dry run)
+        run: python manage.py import_gear data/gear_seed.csv --dry-run

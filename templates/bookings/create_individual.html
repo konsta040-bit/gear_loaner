@@ -8,7 +8,7 @@
   {{ form.non_field_errors }}
   <h2>Available units</h2>
   {% if form.gear_unit_ids.field.choices %}
-  <div class="checkbox-row">{{ form.gear_unit_ids }}</div>
+  {% include "bookings/_unit_picker.html" %}
   {{ form.gear_unit_ids.errors }}
   {% else %}
   <p>Nothing is free for these times.</p>

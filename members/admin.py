@@ -5,10 +5,25 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.html import format_html
 
-from .models import AccessToken, MemberProfile
+from .models import AccessToken, MemberProfile, PendingMemberProfile
 from .services import build_access_url
 
 User = get_user_model()
+
+
+def approve_membership(modeladmin, request, queryset):
+    updated = queryset.filter(is_member=False).update(is_member=True)
+    if updated:
+        modeladmin.message_user(
+            request,
+            f"Approved club membership for {updated} account(s).",
+            level=messages.SUCCESS,
+        )
+
+
+approve_membership.short_description = (
+    "Approve membership (board confirmed club membership)"
+)
 
 
 class MemberProfileInline(admin.StackedInline):
@@ -165,7 +180,12 @@ class MemberProfileAdmin(admin.ModelAdmin):
     search_fields = ("display_name", "user__username", "telegram_handle", "contact_email")
     autocomplete_fields = ("user",)
     readonly_fields = ("created_at", "updated_at")
-    actions = ("generate_invite_links", "generate_password_reset_links")
+    actions = (
+        "approve_membership",
+        "generate_invite_links",
+        "generate_password_reset_links",
+    )
+    approve_membership = approve_membership
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -220,6 +240,54 @@ class MemberProfileAdmin(admin.ModelAdmin):
             self.message_user(
                 request, format_html("<pre>{}</pre>", "\n".join(links))
             )
+
+
+@admin.register(PendingMemberProfile)
+class PendingMemberProfileAdmin(admin.ModelAdmin):
+    """Accounts that registered on the site but are not confirmed members yet."""
+
+    list_display = (
+        "display_name",
+        "user",
+        "telegram_handle",
+        "contact_email",
+        "terms_accepted",
+        "created_at",
+    )
+    search_fields = (
+        "display_name",
+        "user__username",
+        "telegram_handle",
+        "contact_email",
+    )
+    readonly_fields = (
+        "user",
+        "terms_accepted_at",
+        "created_at",
+        "updated_at",
+    )
+    fields = (
+        "user",
+        "display_name",
+        "telegram_handle",
+        "contact_email",
+        "is_member",
+        "terms_accepted_at",
+        "can_book_event_gear",
+        "can_book_all_gear",
+        "is_active_member",
+        "notes",
+        "created_at",
+        "updated_at",
+    )
+    actions = ("approve_membership",)
+    approve_membership = approve_membership
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(AccessToken)

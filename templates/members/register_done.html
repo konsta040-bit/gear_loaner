@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Account submitted — TT-kamerat gear{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>Waiting for approval</h1>
+<p>
+  Your account was created. A board member will confirm that you are a club
+  member before booking access is turned on.
+</p>
+<p class="muted">
+  You can try signing in after approval. Until then, login will say that
+  membership is not confirmed yet.
+</p>
+<div class="actions center">
+  <a class="button" href="{% url 'home' %}">Back to home</a>
+  <a class="button secondary" href="{% url 'members:login' %}">Sign in</a>
+</div>
+{% endblock %}

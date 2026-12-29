@@ -16,6 +16,10 @@
     {% endif %}
   {% endfor %}
   {% if needs_terms %}
+    <p class="muted">
+      Read the loan instructions and terms:
+      <a href="https://www.ttkamerat.fi/lainaustoiminta/" target="_blank" rel="noopener">ttkamerat.fi/lainaustoiminta/</a>
+    </p>
     <div class="checkbox-row"><label>{{ form.accept_terms }} <span>{{ form.accept_terms.label }}</span></label></div>
     {{ form.accept_terms.errors }}
   {% endif %}

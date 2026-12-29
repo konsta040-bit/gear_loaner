@@ -1,7 +1,8 @@
 """Club member profile and one-time access tokens.
 
-Members log in with Django's built-in auth (username + password). Admins create
-accounts and hand out invite links via Telegram — no email server required.
+Members log in with Django's built-in auth (username + password). They may
+self-register on the site or use admin-sent invite links. New accounts stay
+``is_member=False`` until an admin confirms club membership.
 """
 
 import secrets
@@ -9,6 +10,11 @@ import secrets
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+
+class PendingMemberProfileManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(is_member=False)
 
 
 class MemberProfile(models.Model):
@@ -67,6 +73,14 @@ class MemberProfile(models.Model):
     def terms_accepted(self):
         return self.terms_accepted_at is not None
 
+    @property
+    def booking_list_label(self):
+        """How other members see who holds a booking (Telegram handle preferred)."""
+        handle = (self.telegram_handle or "").strip()
+        if handle:
+            return handle if handle.startswith("@") else f"@{handle}"
+        return self.display_name
+
     def can_log_in(self):
         """Whether this member may authenticate and use the booking app."""
         return (
@@ -80,6 +94,17 @@ class MemberProfile(models.Model):
         if self.terms_accepted_at is None:
             self.terms_accepted_at = when or timezone.now()
             self.save(update_fields=["terms_accepted_at", "updated_at"])
+
+
+class PendingMemberProfile(MemberProfile):
+    """Profiles waiting for board membership confirmation (``is_member``)."""
+
+    objects = PendingMemberProfileManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = "pending approval"
+        verbose_name_plural = "pending approval"
 
 
 class AccessToken(models.Model):

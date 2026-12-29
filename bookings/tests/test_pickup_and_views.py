@@ -2,6 +2,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from bookings.forms import ceil_half_hour
 from bookings.models import Booking
 from bookings.services import (
     BookingError,
@@ -81,18 +82,21 @@ class MemberBookingFlowTests(TestCase):
     def setUp(self):
         self.user, self.profile = make_member(event_gear=True)
         self.unit = make_unit("Flow cam", number=1)
-        self.pickup, self.return_at = window()
+        self.pickup, self.return_at = map(ceil_half_hour, window())
         self.client = Client()
         self.client.login(username="booker", password="pass")
 
     def _post_window(self):
-        local_pickup = timezone.localtime(self.pickup).strftime("%Y-%m-%dT%H:%M")
-        local_return = timezone.localtime(self.return_at).strftime(
-            "%Y-%m-%dT%H:%M"
-        )
+        pickup = timezone.localtime(self.pickup)
+        return_at = timezone.localtime(self.return_at)
         return self.client.post(
             reverse("bookings:start"),
-            {"pickup_at": local_pickup, "return_at": local_return},
+            {
+                "pickup_at_date": pickup.strftime("%Y-%m-%d"),
+                "pickup_at_time": pickup.strftime("%H:%M"),
+                "return_at_date": return_at.strftime("%Y-%m-%d"),
+                "return_at_time": return_at.strftime("%H:%M"),
+            },
         )
 
     def test_date_first_flow_creates_individual_booking(self):
@@ -100,12 +104,17 @@ class MemberBookingFlowTests(TestCase):
         avail = self.client.get(reverse("bookings:availability"))
         self.assertEqual(avail.status_code, 200)
         self.assertContains(avail, "Flow cam")
-        resp = self.client.post(
-            reverse("bookings:create_individual"),
+        self.client.post(
+            reverse("bookings:availability"),
             {
-                "gear_unit_ids": [str(self.unit.pk)],
-                "notes": "",
+                "action": "add",
+                "model_id": str(self.unit.model_id),
+                "tag": self.unit.tag,
             },
+        )
+        resp = self.client.post(
+            reverse("bookings:availability"),
+            {"action": "confirm", "notes": ""},
         )
         self.assertEqual(resp.status_code, 302)
         booking = Booking.objects.get()

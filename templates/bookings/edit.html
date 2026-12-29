@@ -2,21 +2,95 @@
 {% block title %}Edit booking — TT-kamerat gear{% endblock %}
 {% block content %}
 <h1>Edit booking</h1>
-<p class="muted">{{ booking.get_kind_display }} · <a href="{% url 'bookings:detail' booking.pk %}">Back</a></p>
-<form method="post">
+<p class="muted">{{ booking.get_kind_display }} · <a href="{% url 'bookings:detail' booking.pk %}">Back to booking</a></p>
+
+{% if not by_model %}
+<form method="post" class="card">
   {% csrf_token %}
   {{ form.non_field_errors }}
-  <label for="id_pickup_at">Pickup</label>
-  {{ form.pickup_at }}
+  <label for="id_pickup_at_0">Pickup</label>
+  <div class="datetime-pair">{{ form.pickup_at }}</div>
   {{ form.pickup_at.errors }}
-  <label for="id_return_at">Return</label>
-  {{ form.return_at }}
+  <label for="id_return_at_0">Return</label>
+  <div class="datetime-pair">{{ form.return_at }}</div>
   {{ form.return_at.errors }}
-  {% if form.gear_unit_ids %}
-  <h2>Units</h2>
-  <div class="checkbox-row">{{ form.gear_unit_ids }}</div>
-  {{ form.gear_unit_ids.errors }}
-  {% endif %}
-  <button type="submit">Save changes</button>
+  <div class="actions">
+    <button type="submit">Save changes</button>
+  </div>
 </form>
+{% else %}
+
+<p class="muted">
+  Pickup <strong>{{ pickup_at|date:"Y-m-d H:i" }}</strong> →
+  return <strong>{{ return_at|date:"Y-m-d H:i" }}</strong>
+  (saved window — update times below and save to refresh the list)
+  · {{ free_unit_count }} units free in this window
+</p>
+
+<div class="card booking-cart">
+  <h2>Units on this booking</h2>
+  <p class="muted">Press <strong>Book</strong> on a row to add another copy of the same model. Picked-up items stay until you return them.</p>
+  {% if cart_units %}
+  <ul class="cart-list">
+    {% for unit in cart_units %}
+    <li>
+      <span>{{ unit.display_label }}{% if unit.pk in picked_up_ids %} <span class="muted">(picked up)</span>{% endif %}</span>
+      {% if unit.pk not in picked_up_ids %}
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="remove">
+        <input type="hidden" name="unit_id" value="{{ unit.pk }}">
+        <button type="submit" class="link-button">Remove</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No units yet — use <strong>Book</strong> below.</p>
+  {% endif %}
+  {% if cart_units and not picked_up_ids %}
+  <form method="post" class="inline-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="clear">
+    <button type="submit" class="secondary">Clear all</button>
+  </form>
+  {% endif %}
+</div>
+
+<form method="post" class="card">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="id_pickup_at_0">Pickup</label>
+  <div class="datetime-pair">{{ form.pickup_at }}</div>
+  {{ form.pickup_at.errors }}
+  <label for="id_return_at_0">Return</label>
+  <div class="datetime-pair">{{ form.return_at }}</div>
+  {{ form.return_at.errors }}
+  <div class="actions">
+    <button type="submit">Save changes</button>
+  </div>
+</form>
+
+<p class="muted">Press <strong>Book</strong> on a model — you get the next free unit (#1, #2, …) for that row.</p>
+{% regroup by_model by category_name as categories %}
+{% for category in categories %}
+<h2>{{ category.grouper }}</h2>
+{% regroup category.list by tag_label as tags %}
+{% for tag in tags %}
+<h3>{{ tag.grouper }}</h3>
+<table class="table-availability">
+  <thead><tr><th class="model-col">Model</th><th class="free-col">Free</th><th class="taken-col">Taken</th><th class="book-col"></th></tr></thead>
+  <tbody>
+    {% for row in tag.list %}
+    {% include "bookings/_availability_row.html" with row=row nested=False %}
+    {% for nested in row.nested_rows %}
+    {% include "bookings/_availability_row.html" with row=nested nested=True %}
+    {% endfor %}
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% endfor %}
+{% endif %}
 {% endblock %}
