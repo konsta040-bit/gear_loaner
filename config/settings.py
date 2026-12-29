@@ -37,7 +37,7 @@ if not DEBUG and SECRET_KEY == "django-insecure-local-development-only":
     )
 
 ALLOWED_HOSTS = _env_list(
-    "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver"
+    "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver,192.168.0.216"
 )
 
 # Origins allowed for CSRF Referer/Origin checks (required for HTTPS in Django 4+).

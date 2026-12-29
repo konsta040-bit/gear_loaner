@@ -121,12 +121,21 @@ class OverlapBookingTests(TestCase):
             return_at=return_b,
             gear_unit_ids=[unit2.pk],
         )
-        with self.assertRaises(BookingOverlapError):
+        with self.assertRaises(BookingOverlapError) as error:
             update_booking_times(
                 booking_a,
                 pickup_at=pickup_b,
                 return_at=return_b + timezone.timedelta(hours=1),
             )
+        message = str(error.exception)
+        self.assertIn(
+            timezone.localtime(pickup_b).strftime("%Y-%m-%d %H:%M"),
+            message,
+        )
+        self.assertIn(
+            timezone.localtime(return_b).strftime("%Y-%m-%d %H:%M"),
+            message,
+        )
 
 
 class PostgresExclusionTests(TestCase):

@@ -70,7 +70,7 @@
     background: transparent;
     border: none;
   }
-  .entry { margin: 0; padding: 0.45rem 0.5rem; border-left: 3px solid #e0a800; border-radius: 4px; background: var(--bg); font-size: 0.8rem; line-height: 1.4; overflow-wrap: anywhere; min-height: 3.25rem; }
+  .entry { margin: 0; padding: 0.45rem 0.5rem; border-left: 3px solid #e0a800; border-bottom: 3px solid #e0a800; border-radius: 4px; background: var(--bg); font-size: 0.8rem; line-height: 1.4; overflow-wrap: anywhere; min-height: 3.25rem; }
   .entry.week-bar {
     position: relative;
     z-index: 1;
@@ -80,6 +80,7 @@
     align-self: center;
     width: auto;
     border-left-width: 2px;
+    border-bottom-width: 2px;
     border-radius: 3px;
     padding: 0.28rem 0.32rem;
     font-size: 0.7rem;
@@ -113,7 +114,7 @@
   .entry.week-bar .booking-kind-highlight {
     font-size: 0.82rem;
   }
-  .entry.collected { border-left-color: #2e8b57; }
+  .entry.collected { border-left-color: #2e8b57; border-bottom-color: #2e8b57; }
   .entry-title { display: block; font-size: 0.88rem; font-weight: 700; margin-bottom: 0.15rem; }
   .entry-gear { margin: 0.15rem 0; color: var(--ink); }
   .entry-gear .more { color: var(--muted); font-weight: 600; }
@@ -198,9 +199,9 @@
       style="grid-column: {{ bar.col_start|add:1 }} / {{ bar.col_end|add:1 }}; grid-row: {{ forloop.parentloop.counter|add:1 }};">
       {% if entry.unit %}
         <span class="entry-title">{{ entry.unit.display_label }}</span>
-        <span class="entry-gear">{{ entry.booking.member.display_name }}</span>
+        <span class="entry-gear">{{ entry.booking.member.display_name }}{% if entry.booking.member.telegram_handle %} {{ entry.booking.member.booking_list_label }}{% endif %}</span>
       {% else %}
-        <span class="entry-title">{{ entry.booking.member.display_name }}</span>
+        <span class="entry-title">{{ entry.booking.member.display_name }}{% if entry.booking.member.telegram_handle %} {{ entry.booking.member.booking_list_label }}{% endif %}</span>
         <p class="entry-gear">
           {% if entry.booking.kind != "individual" %}<span class="booking-kind-highlight">{{ entry.booking.get_kind_display }}</span> · {% endif %}
           {% for line in entry.preview_lines %}{{ line.gear_unit.display_label }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if entry.more_lines %}<span class="more">, +{{ entry.more_lines|length }}</span>{% endif %}

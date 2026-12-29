@@ -50,6 +50,16 @@ class OverlapDetail:
         return self.conflicting_line.booking.member.booking_list_label
 
 
+def _overlap_message(overlap: OverlapDetail) -> str:
+    booking = overlap.conflicting_line.booking
+    pickup_at = timezone.localtime(booking.pickup_at).strftime("%Y-%m-%d %H:%M")
+    return_at = timezone.localtime(booking.return_at).strftime("%Y-%m-%d %H:%M")
+    return (
+        f"{overlap.gear_unit} would overlap with "
+        f"{overlap.booked_by_name}'s booking ({pickup_at} to {return_at})."
+    )
+
+
 def intervals_overlap(pickup_a, return_a, pickup_b, return_b) -> bool:
     """Half-open [pickup, return): back-to-back times do not overlap."""
     if pickup_a >= return_a or pickup_b >= return_b:
@@ -306,11 +316,7 @@ def update_booking_times(booking: Booking, *, pickup_at, return_at):
         exclude_booking_id=booking.pk,
     )
     if overlaps:
-        first = overlaps[0]
-        raise BookingOverlapError(
-            f"{first.gear_unit} would overlap with "
-            f"{first.booked_by_name}'s booking."
-        )
+        raise BookingOverlapError(_overlap_message(overlaps[0]))
 
     booking.pickup_at = pickup_at
     booking.return_at = return_at
@@ -585,11 +591,7 @@ def update_individual_booking_units(
         exclude_booking_id=booking.pk,
     )
     if overlaps:
-        first = overlaps[0]
-        raise BookingOverlapError(
-            f"{first.gear_unit} would overlap with "
-            f"{first.booked_by_name}'s booking."
-        )
+        raise BookingOverlapError(_overlap_message(overlaps[0]))
 
     for line in booking.lines.filter(picked_up_at__isnull=True):
         line.delete()

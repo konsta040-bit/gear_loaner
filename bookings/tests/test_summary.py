@@ -206,6 +206,26 @@ class SummaryAndHistoryTests(TestCase):
         self.assertContains(resp, "Gimbal #1")
         self.assertNotContains(resp, "Lens #1")
 
+    def test_week_calendar_shows_telegram_handle_after_member_name(self):
+        monday = week_start_for(timezone.localdate()) + timedelta(days=21)
+        self.bob.telegram_handle = "@bob_tt"
+        self.bob.save(update_fields=["telegram_handle"])
+        self.alice.telegram_handle = "alice_tt"
+        self.alice.save(update_fields=["telegram_handle"])
+        self._book_bob("Lens", *_day_window(monday, 1, 2))
+        group_pickup, group_return = _day_window(monday, 4, 5)
+        create_booking(
+            user=self.alice_user,
+            member=self.alice,
+            kind=Booking.Kind.EVENT_GEAR,
+            pickup_at=group_pickup,
+            return_at=group_return,
+        )
+
+        resp = self._week(monday)
+        self.assertContains(resp, "bob @bob_tt")
+        self.assertContains(resp, "alice @alice_tt")
+
     def test_multi_day_booking_spans_columns_as_one_bar(self):
         monday = week_start_for(timezone.localdate()) + timedelta(days=21)
         # Wednesday to the following Tuesday.
